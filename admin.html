@@ -908,6 +908,11 @@ function computeLiveSummary(data) {
       const cells = (m.scoreboardCells && m.scoreboardCells[p]) || [];
       cells.forEach(c => {
         if (!c.value || !sbIsGreen(c.color)) return;
+        // "Goals 0.5" stays a valid, winnable pick (money/color unaffected)
+        // but is worth zero points here -- same exception Code.gs's
+        // syncCurrentMatchweekToHistory applies server-side.
+        const normalized = String(c.value).trim().toUpperCase().replace(/\s+/g, '');
+        if (normalized === 'GOALS0.5') return;
         const isScore = /^\d+\s*-\s*\d+$/.test(String(c.value).trim());
         summary[p].points += isScore ? 3 : 1;
       });

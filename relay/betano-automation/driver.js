@@ -176,6 +176,47 @@ class LoginRequiresManualHelpError extends Error {
   constructor(detail) { super(`Login recovery needs Winston directly -- ${detail}. Never typing or guessing at credentials automatically, same hard line as a Cloudflare challenge (see BETANO_RECON.md section 9's own "hard line" note).`); this.name = "LoginRequiresManualHelpError"; }
 }
 
+// Confirmed live (2026-12-15): a promotional "landing modal" -- distinct
+// from the already-known marketing bonus popup and session timer -- can
+// also be showing at login time, with its OWN "LOGIN" button
+// (data-testid="landing-modal-login-button") that collides with the real
+// header login button under an unscoped getByRole name query, causing a
+// Playwright strict-mode violation (2 elements resolved, neither click
+// even attempted) before anything else runs. Per Winston, these
+// promotional overlays differ almost every run (different offer, copy,
+// layout) -- there's no single stable selector to hardcode the way the
+// marketing bonus popup's own close icon was. Two defenses:
+//  1. The real login button is now ALWAYS addressed by this one stable,
+//     specific selector instead of an ambiguous role+name query --
+//     removes the strict-mode violation outright, regardless of whatever
+//     else on the page happens to also say "LOGIN".
+//  2. dismissUnknownOverlay() below, tried before every login attempt in
+//     case a promo overlay is also physically intercepting clicks (like
+//     the marketing popup does) -- Escape first, then a handful of common
+//     close-button patterns. Best-effort and never throws; (1) above is
+//     the actual fix for the specific error seen live, this is extra
+//     insurance for whatever the NEXT promo happens to look like.
+const LOGIN_BUTTON_SELECTOR = '[data-qa="login-button"]';
+
+async function dismissUnknownOverlay(page, context = "unspecified") {
+  await page.keyboard.press("Escape").catch(() => {});
+  const closeSelectors = [
+    '[aria-label="Close" i]',
+    '[aria-label*="close" i]',
+    'button[data-testid*="close" i]',
+    'button[class*="close" i]',
+    'button:has-text("✕")',
+    'button:has-text("×")',
+  ];
+  for (const sel of closeSelectors) {
+    const btn = page.locator(sel).first();
+    const visible = await btn.isVisible().catch(() => false);
+    if (!visible) continue;
+    console.log(`[betano-driver] dismissUnknownOverlay [${context}]: "${sel}" visible -- clicking.`);
+    await btn.click({ timeout: 2000 }).catch(() => {});
+  }
+}
+
 // Automated login recovery -- confirmed safe and fully documented live
 // (BETANO_RECON.md section 9): Chrome's own saved-credential autofill
 // does the actual work here. This only ever clicks pre-filled buttons --
@@ -196,7 +237,8 @@ class LoginRequiresManualHelpError extends Error {
 async function attemptAutoLogin(page) {
   await dismissMarketingPopup(page, "attemptAutoLogin: before clicking LOGIN");
   await dismissSessionTimer(page, "attemptAutoLogin: before clicking LOGIN");
-  await page.getByRole("button", { name: "LOGIN" }).click();
+  await dismissUnknownOverlay(page, "attemptAutoLogin: before clicking LOGIN");
+  await page.locator(LOGIN_BUTTON_SELECTOR).click();
   const frame = page.frameLocator("#iframe-modal iframe[src*='myaccount/login']");
   const usernameBox = frame.getByRole("textbox", { name: "username" });
   const passwordBox = frame.getByRole("textbox", { name: "Password" });
@@ -213,7 +255,7 @@ async function attemptAutoLogin(page) {
   // re-check, not a bespoke race-prone check.
   await page.waitForTimeout(2000);
   await gotoFixturesList(page);
-  const stillLoggedOut = await page.getByRole("button", { name: "LOGIN" }).isVisible().catch(() => false);
+  const stillLoggedOut = await page.locator(LOGIN_BUTTON_SELECTOR).isVisible().catch(() => false);
   if (stillLoggedOut) throw new LoginRequiresManualHelpError("submitted the pre-filled form, but the profile still shows logged out afterward");
 }
 
@@ -226,7 +268,7 @@ async function attemptAutoLogin(page) {
 // logging so that's a measured conclusion, not an assumption, the next
 // time this gets looked at).
 async function ensureLoggedIn(page) {
-  const loggedOut = await page.getByRole("button", { name: "LOGIN" }).isVisible().catch(() => false);
+  const loggedOut = await page.locator(LOGIN_BUTTON_SELECTOR).isVisible().catch(() => false);
   if (!loggedOut) return false;
   console.log(`[betano-driver] Not logged in -- attempting automatic recovery via saved-credential autofill.`);
   await attemptAutoLogin(page);

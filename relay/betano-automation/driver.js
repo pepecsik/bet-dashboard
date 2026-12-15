@@ -198,6 +198,39 @@ class LoginRequiresManualHelpError extends Error {
 //     insurance for whatever the NEXT promo happens to look like.
 const LOGIN_BUTTON_SELECTOR = '[data-qa="login-button"]';
 
+// Confirmed live (2026-12-15): the login modal's own submit button's
+// *accessible name* changed to "LOGIN" -- the code used to look for
+// accessible name "submit", which no longer matches anything, so the
+// click just waited out the full default actionability timeout for an
+// element that was never going to appear under that name (not a timing/
+// race issue -- Playwright already auto-waits; there was simply nothing
+// to find). Confirmed directly from the real DOM: the button's
+// `data-qa="submit"` attribute is unchanged and was always the more
+// durable thing to key off -- almost certainly how the old selector got
+// written in the first place (data-qa="submit" mistaken for the
+// accessible name in devtools). Switching to this stable attribute
+// decouples the selector from visible text entirely, so a future copy
+// change (back to "Submit", or a translation) can't break it again the
+// same way.
+const SUBMIT_BUTTON_SELECTOR = 'button[data-qa="submit"]';
+
+// Confirmed live (2026-12-15): a OneTrust-based cookie-consent banner
+// (#onetrust-reject-all-handler -- a fixed, non-randomized ID, standard
+// across any OneTrust deployment, not guessed) now appears somewhere in
+// the login flow -- not previously seen anywhere in this project's
+// history. Didn't actually overlap or block the login modal in the one
+// state it was observed in, but added defensively, same idempotent
+// no-op pattern as the other popup-dismiss helpers below, in case a
+// future state has it intercepting clicks the way the marketing popup
+// once did.
+async function dismissCookieBanner(page, context = "unspecified") {
+  const reject = page.locator("#onetrust-reject-all-handler");
+  const visible = await reject.isVisible().catch(() => false);
+  console.log(`[betano-driver] popup-check (cookie-banner) [${context}] at ${new Date().toISOString()}: ${visible ? "VISIBLE -- dismissing" : "not visible"}`);
+  if (!visible) return;
+  await reject.click({ timeout: 5000 }).catch(() => {});
+}
+
 async function dismissUnknownOverlay(page, context = "unspecified") {
   await page.keyboard.press("Escape").catch(() => {});
   const closeSelectors = [
@@ -237,6 +270,7 @@ async function dismissUnknownOverlay(page, context = "unspecified") {
 async function attemptAutoLogin(page) {
   await dismissMarketingPopup(page, "attemptAutoLogin: before clicking LOGIN");
   await dismissSessionTimer(page, "attemptAutoLogin: before clicking LOGIN");
+  await dismissCookieBanner(page, "attemptAutoLogin: before clicking LOGIN");
   await dismissUnknownOverlay(page, "attemptAutoLogin: before clicking LOGIN");
   await page.locator(LOGIN_BUTTON_SELECTOR).click();
   const frame = page.frameLocator("#iframe-modal iframe[src*='myaccount/login']");
@@ -248,7 +282,7 @@ async function attemptAutoLogin(page) {
   if (!usernameFilled || !passwordFilled) {
     throw new LoginRequiresManualHelpError("the login form appeared without both fields pre-filled by saved credentials");
   }
-  await frame.getByRole("button", { name: "submit" }).click();
+  await frame.locator(SUBMIT_BUTTON_SELECTOR).click();
   // Confirmed live (BETANO_RECON.md section 9): an immediate post-click
   // state read races false, catching the page mid-hydration before auth
   // has actually resolved -- a short wait first, then re-navigate and
@@ -1542,6 +1576,7 @@ async function main() {
     await gotoFixturesList(page);
     await dismissMarketingPopup(page, "main: after gotoFixturesList");
     await dismissSessionTimer(page, "main: after gotoFixturesList");
+    await dismissCookieBanner(page, "main: after gotoFixturesList");
     // Checked once, right here, before anything else -- see
     // ensureLoggedIn's own comment for why this matters most now that
     // poll.js runs this fully unattended, every week, with nobody around
@@ -1746,4 +1781,4 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   main();
 }
 
-export { CDP_URL, gotoFixturesList, dismissMarketingPopup, dismissSessionTimer, ensureLoggedIn };
+export { CDP_URL, gotoFixturesList, dismissMarketingPopup, dismissSessionTimer, dismissCookieBanner, ensureLoggedIn };

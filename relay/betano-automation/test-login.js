@@ -17,6 +17,7 @@ import {
   gotoFixturesList,
   dismissMarketingPopup,
   dismissSessionTimer,
+  dismissCookieBanner,
   ensureLoggedIn,
 } from "./driver.js";
 
@@ -63,6 +64,7 @@ async function main() {
     await gotoFixturesList(page);
     await dismissMarketingPopup(page, "test-login: after gotoFixturesList");
     await dismissSessionTimer(page, "test-login: after gotoFixturesList");
+    await dismissCookieBanner(page, "test-login: after gotoFixturesList");
     const loginWasNeeded = await ensureLoggedIn(page);
     console.log(
       loginWasNeeded

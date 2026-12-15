@@ -9,20 +9,55 @@
 // building/placement -- safe to run any time without risking a real bet.
 //
 // Run on the Mac (same machine/profile as driver.js): node test-login.js
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { chromium } from "playwright";
 import {
-  CDP_URL,
+  CDP_URL as FALLBACK_CDP_URL,
   gotoFixturesList,
   dismissMarketingPopup,
   dismissSessionTimer,
   ensureLoggedIn,
 } from "./driver.js";
 
+const execFileAsync = promisify(execFile);
+const BROWSER_PROFILE = process.env.BETANO_BROWSER_PROFILE || "betano";
+
+// Same "openclaw browser start" resolution poll.js already does before
+// every real driver.js run -- the betano profile's CDP port is confirmed
+// live to drift (see README.md), so asking it fresh here too, rather than
+// falling back to driver.js's static default, avoids the exact manual
+// port-hunting/"start the browser first" step this test otherwise forces
+// on whoever runs it.
+async function resolveCdpUrl() {
+  let stdout;
+  try {
+    const result = await execFileAsync("openclaw", ["browser", "start", "--browser-profile", BROWSER_PROFILE, "--json"], { timeout: 20000 });
+    stdout = result.stdout;
+  } catch (err) {
+    console.warn(`[test-login] "openclaw browser start" failed (${err.message}) -- falling back to ${FALLBACK_CDP_URL}.`);
+    return FALLBACK_CDP_URL;
+  }
+  let status;
+  try {
+    status = JSON.parse(stdout);
+  } catch {
+    console.warn(`[test-login] "openclaw browser start" returned unparseable output -- falling back to ${FALLBACK_CDP_URL}.`);
+    return FALLBACK_CDP_URL;
+  }
+  if (!status.running || !status.cdpReady || !status.cdpPort) {
+    console.warn(`[test-login] Browser start reported not ready (${JSON.stringify(status)}) -- falling back to ${FALLBACK_CDP_URL}.`);
+    return FALLBACK_CDP_URL;
+  }
+  return `http://127.0.0.1:${status.cdpPort}`;
+}
+
 async function main() {
-  console.log(`[test-login] Connecting to betano profile at ${CDP_URL} ...`);
-  const browser = await chromium.connectOverCDP(CDP_URL);
+  const cdpUrl = await resolveCdpUrl();
+  console.log(`[test-login] Connecting to betano profile at ${cdpUrl} ...`);
+  const browser = await chromium.connectOverCDP(cdpUrl);
   const context = browser.contexts()[0];
-  if (!context) throw new Error(`No browser context found at ${CDP_URL} -- is the betano profile actually running?`);
+  if (!context) throw new Error(`No browser context found at ${cdpUrl} -- is the betano profile actually running?`);
   const page = await context.newPage();
   try {
     await gotoFixturesList(page);

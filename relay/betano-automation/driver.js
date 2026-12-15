@@ -1737,4 +1737,13 @@ async function main() {
   process.exit(process.exitCode || 0);
 }
 
-main();
+// Guarded so test-login.js (and anything else importing this module just
+// for its functions/constants) can do that without also claiming a real
+// queue job and potentially building/placing a real bet -- main() only
+// runs when driver.js is executed directly (`node driver.js`), same as
+// before for every normal/poll.js-invoked run.
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main();
+}
+
+export { CDP_URL, gotoFixturesList, dismissMarketingPopup, dismissSessionTimer, ensureLoggedIn };

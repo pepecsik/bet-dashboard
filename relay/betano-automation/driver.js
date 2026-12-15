@@ -1005,7 +1005,7 @@ async function recoverBetslipMismatch(page, stagehand, plan, mismatchErr, fallba
 
   // Best-effort: recent fixes for similar problems, folded straight into
   // the AI's own instructions rather than building separate relevance-
-  // matching logic -- if nothing here is relevant, gpt-5-mini just ignores
+  // matching logic -- if nothing here is relevant, the model just ignores
   // it. A slow/failed knowledge-log read must never block the recovery
   // attempt itself.
   let knowledgeHint = "";
@@ -1567,7 +1567,10 @@ async function main() {
       // building, for exactly the kind of thing that stranded bet 2 once
       // already -- an unexpected panel/popup blocking the clear button
       // that deterministic retries alone can't dismiss.
-      const stagehand = new Stagehand({ env: "LOCAL", modelName: "openai/gpt-5-mini", localBrowserLaunchOptions: { cdpUrl: CDP_URL } });
+      // gpt-5-mini deprecated by OpenAI (shutdown Dec 11, 2026) -- switched
+      // to its listed replacement, gpt-6.1-terra, confirmed directly off
+      // OpenAI's own deprecations page rather than guessed.
+      const stagehand = new Stagehand({ env: "LOCAL", modelName: "openai/gpt-6.1-terra", localBrowserLaunchOptions: { cdpUrl: CDP_URL } });
       await stagehand.init();
       await stagehand.stagehandContext.getStagehandPage(page);
 

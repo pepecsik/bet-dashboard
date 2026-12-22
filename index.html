@@ -357,6 +357,119 @@
 
 /* Day headers */
 [data-theme="premierleague"] .day-header { color: #ff2882; opacity: 1; }
+
+/* 5. BOXING DAY (subtle festive -- deep pine green + warm gold + a berry
+   red accent, built on the same clean card/rounded-corner language as
+   Carbon rather than a full candy-cane look. Secret-toggle only for now
+   (see `themes` array below) -- not the default until Winston's seen it
+   live and signed off on it for real. */
+[data-theme="boxingday"] {
+  --font-main: 'Inter', system-ui, sans-serif;
+  --base-size: 12px;
+
+  --bg-grad: radial-gradient(circle at 50% 0%, #1a3326 0%, #0c1912 55%, #070e0b 100%);
+  --bg-card:  rgba(16, 32, 24, 0.65);
+  --bg-soft:  rgba(255, 255, 255, 0.05);
+  --bg-row:   rgba(255, 255, 255, 0.025);
+  --bg-modal: rgba(10, 22, 16, 0.92);
+
+  --text-main:  #f5f1e8;   /* warm candlelight white, not stark white */
+  --text-muted: #9fb8a8;   /* muted sage */
+
+  --accent-orange: #d4a45a;  /* warm gold -- repoints the generic brand accent */
+  --accent-gold:   #f0c36d;  /* brighter true gold -- Hall of Fame / winner accents */
+  --accent-green:  #3ddc84;  /* festive holly green -- win state, live border, money */
+
+  --border-light: 1px solid rgba(240, 195, 109, 0.12);
+  --shadow-card:  0 8px 32px rgba(0,0,0,0.8), inset 0 0 50px rgba(212,164,90,0.025);
+
+  --rad-sm: 6px;
+  --rad-md: 10px;
+  --rad-lg: 16px;
+
+  --logo-filter: none;
+  --modal-overlay: rgba(5, 14, 10, 0.75);
+}
+
+/* Header: deep pine gradient + gold ribbon border */
+[data-theme="boxingday"] .left-header {
+  background: linear-gradient(135deg, #0c1912 60%, #1a3326 100%);
+  border-bottom: 2px solid #d4a45a;
+}
+[data-theme="boxingday"] .header-sub-text { color: #e0b878; letter-spacing: 2px; }
+
+/* Cards: dark green glass with a thin gold rim */
+[data-theme="boxingday"] .left-card,
+[data-theme="boxingday"] .right-card,
+[data-theme="boxingday"] .summary,
+[data-theme="boxingday"] .modal-card,
+[data-theme="boxingday"] .ranking-card {
+  border: 1px solid rgba(212, 164, 90, 0.18) !important;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.7), inset 0 0 50px rgba(212,164,90,0.025);
+}
+
+/* Berry-red active filter -- the one deliberate red accent against all the
+   green/gold, same "two-color" restraint as real Boxing Day decor. */
+[data-theme="boxingday"] .filter-btn.active,
+[data-theme="boxingday"] .toggle-btn.active {
+  background: #b23a48;
+  color: #fff;
+  border-color: #b23a48;
+  box-shadow: 0 3px 12px rgba(178,58,72,0.4);
+}
+
+/* Live row: holly-green glow */
+[data-theme="boxingday"] .left-row[data-status="live"] {
+  border: 1px solid #3ddc84 !important;
+  background: rgba(61,220,132,0.05) !important;
+  box-shadow: 0 0 14px rgba(61,220,132,0.18);
+}
+
+/* Win state: holly green */
+[data-theme="boxingday"] .status-green {
+  background: linear-gradient(135deg, #3ddc84, #1fae63) !important;
+  color: #042b16 !important;
+  box-shadow: 0 0 20px rgba(61,220,132,0.45);
+}
+
+/* Near-win stays the universal orange -- same reasoning as the PL theme's
+   own comment above: --accent-orange is repointed to gold for branding
+   here, but the live green/orange/red bet-status language itself needs
+   to stay consistent across every theme. */
+[data-theme="boxingday"] .status-orange {
+  background-color: #fb923c !important;
+}
+
+/* Ticker bar: dark pine + gold countdown */
+[data-theme="boxingday"] #matchday-ticker-bar {
+  background: #0c1912;
+  border-bottom: 1px solid rgba(212,164,90,0.3);
+}
+
+/* Modal tabs: gold underline */
+[data-theme="boxingday"] .tab-btn.active {
+  color: #d4a45a;
+  border-bottom-color: #d4a45a;
+}
+
+/* Bet pills get a subtle gold-tinted border */
+[data-theme="boxingday"] .bet {
+  border-color: rgba(212,164,90,0.15);
+}
+
+/* Action button: berry red CTA */
+[data-theme="boxingday"] .place-bets-btn {
+  background: linear-gradient(135deg, #c23b4f, #8e2436);
+  color: #fff;
+  box-shadow: 0 6px 20px rgba(194,59,79,0.35);
+}
+[data-theme="boxingday"] .action-btn {
+  background: linear-gradient(135deg, #c23b4f, #8e2436);
+  color: #fff;
+}
+
+/* Summary toggle */
+[data-theme="boxingday"] .summary-toggle { background: rgba(212,164,90,0.08); }
  
 /* =========================================
    CORE STYLES
@@ -878,6 +991,7 @@ body {
 [data-theme="carbon"] .week-gbp.red { color: #ef4444; opacity: 1; }
 [data-theme="candy"] .week-gbp.red { color: #d00000; opacity: 1; }
 [data-theme="retro"] .week-gbp.red { color: #ff0000; opacity: 1; }
+[data-theme="boxingday"] .week-gbp.red { color: #e0536a; opacity: 1; }
 
 .week-gbp.green{color:var(--accent-green);}
 
@@ -1049,6 +1163,9 @@ body {
 /* Candy theme: softer colors */
 [data-theme="candy"] .ticker-countdown { color: #a4133c; }
 [data-theme="candy"] .ticker-countdown .ticker-time { color: #2dc653; }
+/* Boxing Day theme: gold countdown, holly-green time */
+[data-theme="boxingday"] .ticker-countdown { color: #d4a45a; }
+[data-theme="boxingday"] .ticker-countdown .ticker-time { color: #3ddc84; }
 .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--modal-overlay); z-index: 2100; backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
 .modal-overlay.active { opacity: 1; pointer-events: all; }
 .modal-card { width: 90%; max-width: 400px; background: var(--bg-modal); border-radius: 16px; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,0.5); transform: translateY(20px); transition: transform 0.3s ease; display: flex; flex-direction: column; max-height: 85vh; border: var(--border-light); }
@@ -1894,6 +2011,10 @@ img[alt="AVI"] {
 [data-theme="candy"] .day-header {
     color: var(--text-muted);
     font-weight: 700;
+    opacity: 1;
+}
+[data-theme="boxingday"] .day-header {
+    color: #d4a45a;
     opacity: 1;
 }
 
@@ -2960,7 +3081,10 @@ let chartDataCache=null, historyChart=null, tableCache=null;
 let activeFilters = { live: false, alive: false }; // MULTI-FILTER STATE
 
 // --- THEME LOGIC (SECRET TOGGLE) ---
-const themes = ['premierleague', 'carbon', 'candy', 'retro'];
+// 'boxingday' added 2026-12-22, secret-toggle-only for now (not the
+// default) -- Winston wants to test it live for a week before deciding
+// whether it becomes the standard theme.
+const themes = ['premierleague', 'boxingday', 'carbon', 'candy', 'retro'];
 
 function setTheme(themeName) {
     document.documentElement.setAttribute('data-theme', themeName);

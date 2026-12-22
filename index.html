@@ -397,9 +397,12 @@
   border-bottom: 2px solid #d4a45a;
 }
 [data-theme="boxingday"] .header-sub-text { color: #e0b878; letter-spacing: 2px; }
-/* Small festive accent next to the MATCHDAY/MATCH WEEK title -- the only
-   emoji touch in the whole theme, kept to exactly one spot. */
+/* Small festive accent flanking the MATCHDAY/MATCH WEEK title on both
+   sides -- a touch smaller than the base size so both emoji fit
+   comfortably without the title wrapping. */
+[data-theme="boxingday"] .header-main-text { font-size: 10px; }
 [data-theme="boxingday"] .header-main-text::before { content: "🎄 "; }
+[data-theme="boxingday"] .header-main-text::after { content: " 🎄"; }
 
 /* Cards: dark green glass with a thin gold rim */
 [data-theme="boxingday"] .left-card,

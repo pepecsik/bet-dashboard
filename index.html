@@ -391,12 +391,27 @@
   --modal-overlay: rgba(5, 14, 10, 0.75);
 }
 
-/* Header: deep pine gradient + gold ribbon border */
+/* Header: deep pine gradient + gold ribbon border, plus a thin tri-color
+   stripe underneath it (gold/holly-green/berry-red) -- a nod to string
+   lights/bunting, kept to a faint 0.6 opacity so it reads as a detail,
+   not a candy-cane stripe. */
 [data-theme="boxingday"] .left-header {
   background: linear-gradient(135deg, #0c1912 60%, #1a3326 100%);
   border-bottom: 2px solid #d4a45a;
 }
+[data-theme="boxingday"] .left-header::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: -2px;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, #d4a45a 0 10px, #3ddc84 10px 20px, #b23a48 20px 30px);
+  opacity: 0.6;
+  pointer-events: none;
+}
 [data-theme="boxingday"] .header-sub-text { color: #e0b878; letter-spacing: 2px; }
+/* Small festive accent next to the MATCHDAY/MATCH WEEK title -- the only
+   emoji touch in the whole theme, kept to exactly one spot. */
+[data-theme="boxingday"] .header-main-text::before { content: "🎄 "; }
 
 /* Cards: dark green glass with a thin gold rim */
 [data-theme="boxingday"] .left-card,
@@ -2018,6 +2033,22 @@ img[alt="AVI"] {
     opacity: 1;
 }
 
+/* Gentle falling-snow overlay, boxingday theme only -- see
+   buildSnowfall()/removeSnowfall() below. Fixed, pointer-events:none, and
+   z-indexed above the app content but below modals/big-win-overlay so it
+   doesn't sit on top of an open modal. */
+#boxingday-snowfall {
+    position: fixed; inset: 0; pointer-events: none; z-index: 1500; overflow: hidden;
+}
+#boxingday-snowfall span {
+    position: absolute; top: -10%; color: #fff;
+    text-shadow: 0 0 4px rgba(255,255,255,0.4);
+    animation-name: boxingdaySnowfall; animation-timing-function: linear; animation-iteration-count: infinite;
+}
+@keyframes boxingdaySnowfall {
+    to { transform: translateY(115vh) translateX(var(--drift, 0px)) rotate(360deg); }
+}
+
 /* ---------- Top broadcast ticker bar (scrolling marquee) ---------- */
 #matchday-ticker-bar {
   position: relative;
@@ -3086,11 +3117,36 @@ let activeFilters = { live: false, alive: false }; // MULTI-FILTER STATE
 // whether it becomes the standard theme.
 const themes = ['premierleague', 'boxingday', 'carbon', 'candy', 'retro'];
 
+// Boxing Day theme decoration: a soft, slow snowfall overlay -- built/torn
+// down here (not left running always-on) so switching away from the theme
+// doesn't leave a hidden animation loop running forever in the background.
+function buildSnowfall(count = 22) {
+    if (document.getElementById('boxingday-snowfall')) return; // already running
+    const container = document.createElement('div');
+    container.id = 'boxingday-snowfall';
+    for (let i = 0; i < count; i++) {
+        const flake = document.createElement('span');
+        flake.textContent = '❄';
+        const size = 0.6 + Math.random() * 0.8;
+        const duration = 10 + Math.random() * 12;
+        const delay = -(Math.random() * duration); // stagger so they don't all start at the top together
+        const drift = Math.round(Math.random() * 60 - 30);
+        flake.style.cssText = `left:${(Math.random() * 100).toFixed(1)}%; font-size:${size.toFixed(2)}em; opacity:${(0.25 + Math.random() * 0.45).toFixed(2)}; --drift:${drift}px; animation-duration:${duration.toFixed(1)}s; animation-delay:${delay.toFixed(1)}s;`;
+        container.appendChild(flake);
+    }
+    document.body.appendChild(container);
+}
+function removeSnowfall() {
+    const el = document.getElementById('boxingday-snowfall');
+    if (el) el.remove();
+}
+
 function setTheme(themeName) {
     document.documentElement.setAttribute('data-theme', themeName);
     localStorage.setItem('jb_theme', themeName);
     // Force Chart Re-render on next open
     if(historyChart) { historyChart.destroy(); historyChart = null; }
+    if (themeName === 'boxingday') buildSnowfall(); else removeSnowfall();
 }
 
 let tapCount = 0;

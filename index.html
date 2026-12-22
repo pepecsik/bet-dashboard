@@ -1943,6 +1943,21 @@ img[alt="AVI"] {
 
 @keyframes floatCrown { 0%,100%{transform:translateY(0);} 50%{transform:translateY(-4px);} }
 
+/* Floating festive icon above 2nd/3rd place on the podium -- same
+   floating treatment as the crown/poop, but Boxing-Day-only (hidden by
+   default, shown only under that theme) since it's a seasonal flourish
+   rather than an evergreen part of the ranking itself. Never shown
+   alongside crown/poop -- see podiumSlot()'s own call sites. */
+.xmas-rank-icon {
+    display: none;
+    position: absolute;
+    top: -20px;
+    font-size: 19px;
+    filter: drop-shadow(0 0 5px rgba(255,255,255,0.4));
+    animation: floatCrown 2s infinite ease-in-out;
+}
+[data-theme="boxingday"] .xmas-rank-icon { display: block; }
+
 /* CENTERED CARD TITLES */
 .weekly-title, .ranking-title {
     text-align: center;
@@ -2047,11 +2062,15 @@ img[alt="AVI"] {
 }
 
 /* Real twinkling stars, boxingday theme only -- see buildStars()/
-   removeStars() below. Low z-index on purpose: sits behind the cards
-   (which all use much higher z-index values), so stars only show in the
-   background gaps rather than drawing on top of content. */
+   removeStars() below. Appended as a child of .app (position:absolute,
+   not fixed) so the stars scroll together with the app's own content
+   instead of staying pinned to the screen. Low z-index on purpose: sits
+   behind the cards (which all use much higher z-index values), so stars
+   only show in the background gaps rather than drawing on top of
+   content. */
+[data-theme="boxingday"] .app { position: relative; }
 #boxingday-stars {
-    position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden;
+    position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: hidden;
 }
 #boxingday-stars span {
     position: absolute;
@@ -3176,7 +3195,12 @@ function buildStars(count = 10) {
         star.style.cssText = `left:${(Math.random() * 96 + 2).toFixed(1)}%; top:${(Math.random() * 90 + 2).toFixed(1)}%; font-size:${size.toFixed(2)}em; animation-duration:${duration.toFixed(1)}s; animation-delay:${delay.toFixed(1)}s;`;
         container.appendChild(star);
     }
-    document.body.appendChild(container);
+    // Appended to .app itself (not document.body) so the stars'
+    // percentage positions are relative to the app's own scrollable
+    // content box and move with it -- see #boxingday-stars's own CSS
+    // comment.
+    const app = document.querySelector('.app');
+    (app || document.body).appendChild(container);
 }
 function removeStars() {
     const el = document.getElementById('boxingday-stars');
@@ -3449,9 +3473,13 @@ function renderRankingPodium(container, players) {
   const primaryStat = p => moneyIsPrimary ? formatEUR(p.money) : `${p.matchesRight} Points`;
   const secondaryStat = p => moneyIsPrimary ? `${p.matchesRight} Points` : formatEUR(p.money);
   const ptsClass = moneyIsPrimary ? '' : ' pts';
-  const podiumSlot = (p, cls, icon) => `
+  // xmasIcon only ever renders when there's no crown/poop already --
+  // see .xmas-rank-icon's own comment for why it's theme-gated in CSS
+  // rather than checked here in JS (stays in sync with an instant theme
+  // switch, not just the next re-render).
+  const podiumSlot = (p, cls, icon, xmasIcon) => `
           <div class="podium-place ${cls}">
-              ${icon ? `<div class="${icon==='👑'?'crown-icon':'poop-icon'}">${icon}</div>` : ''}
+              ${icon ? `<div class="${icon==='👑'?'crown-icon':'poop-icon'}">${icon}</div>` : (xmasIcon ? `<div class="xmas-rank-icon">${xmasIcon}</div>` : '')}
               <div class="podium-avatar-wrap">
                   ${playerAvatarImg(p.name, 'podium-avatar', `data-player="${p.name}"`)}
                   ${weekBadge(p)}
@@ -3463,7 +3491,7 @@ function renderRankingPodium(container, players) {
           </div>`;
   container.innerHTML = `
       <div class="podium-container">
-          ${podiumSlot(p2, classL, iconL)}
+          ${podiumSlot(p2, classL, iconL, '🤶')}
           <div class="podium-place place-1">
               <div class="crown-icon">👑</div>
               <div class="podium-avatar-wrap">
@@ -3475,7 +3503,7 @@ function renderRankingPodium(container, players) {
                   <div class="podium-stats" style="color:#fff;">${secondaryStat(p1)}</div>
               </div>
           </div>
-          ${rest.map(p => podiumSlot(p, "place-3", (p === last || (isLastTie && p === secondToLast)) ? "💩" : "")).join('')}
+          ${rest.map(p => podiumSlot(p, "place-3", (p === last || (isLastTie && p === secondToLast)) ? "💩" : "", '🧝')).join('')}
       </div>`;
 }
 

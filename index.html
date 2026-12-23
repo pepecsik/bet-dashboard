@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="premierleague">
+<html lang="en" data-theme="boxingday">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -3145,10 +3145,11 @@ let chartDataCache=null, historyChart=null, tableCache=null;
 let activeFilters = { live: false, alive: false }; // MULTI-FILTER STATE
 
 // --- THEME LOGIC (SECRET TOGGLE) ---
-// 'boxingday' added 2026-12-22, secret-toggle-only for now (not the
-// default) -- Winston wants to test it live for a week before deciding
-// whether it becomes the standard theme.
-const themes = ['premierleague', 'boxingday', 'carbon', 'candy', 'retro'];
+// 'boxingday' added 2026-12-22, made the standard default 2026-12-23
+// after a week of testing -- see the migration below LOAD SAVED THEME
+// that moves anyone still cached on the old 'premierleague' default
+// onto it too.
+const themes = ['boxingday', 'premierleague', 'carbon', 'candy', 'retro'];
 
 // Boxing Day theme decoration: a soft, slow snowfall overlay -- built/torn
 // down here (not left running always-on) so switching away from the theme
@@ -3242,10 +3243,13 @@ function toggleTheme() {
 }
 
 // LOAD SAVED THEME
-// 'worldcup' no longer exists (World Cup is over) — migrate anyone whose
-// phone still has that cached preference onto the new default.
-const savedTheme = localStorage.getItem('jb_theme') || 'premierleague';
-setTheme(savedTheme === 'worldcup' ? 'premierleague' : savedTheme);
+// 'worldcup' no longer exists (World Cup is over), and 'premierleague'
+// is the old default -- migrate anyone whose phone still has either
+// cached onto the new 'boxingday' default. A genuine choice of carbon/
+// candy/retro is left alone.
+const savedTheme = localStorage.getItem('jb_theme') || 'boxingday';
+const legacyDefaultThemes = ['worldcup', 'premierleague'];
+setTheme(legacyDefaultThemes.includes(savedTheme) ? 'boxingday' : savedTheme);
 
 // HELPERS
 function vibe(){ if(navigator.vibrate) navigator.vibrate(15); }

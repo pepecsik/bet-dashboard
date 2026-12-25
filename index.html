@@ -4756,17 +4756,20 @@ function renderDashboard(data, opts){
         btnDiv.className = "place-bets-btn";
 
         if(window.specialBetsEnabled) {
-            // Special bets replace the regular Place Bets / Combos flow entirely.
-            if(hasAnySpecialCombos()) {
+            // Normal bets are left in place alongside special bets this week,
+            // so combos need to look at BOTH pools together -- see
+            // bestUnifiedCombo()'s own comment for why a normal pick and a
+            // special bet disagreeing on the same match can't both count.
+            if(hasAnyUnifiedCombos()) {
                 btnDiv.style.background = "linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)";
                 btnDiv.style.color = "#fff";
                 btnDiv.innerHTML = "WINNING<br>COMBOS";
-                btnDiv.onclick = openSpecialCombosModal;
+                btnDiv.onclick = openUnifiedCombosModal;
             } else {
                 btnDiv.style.background = "linear-gradient(135deg, #a855f7 0%, #7c3aed 100%)";
                 btnDiv.style.color = "#fff";
                 btnDiv.innerHTML = "NO COMBOS<br>POSSIBLE";
-                btnDiv.onclick = openSpecialCombosModal;
+                btnDiv.onclick = openUnifiedCombosModal;
             }
         } else if(window.allLocked) {
             if(hasAnyCombos()) {
@@ -4878,12 +4881,16 @@ function renderDashboard(data, opts){
           let native=(t.cells[1]&&t.cells[1].value!==undefined)?t.cells[1].value:0;
           let converted=(t.cells[0]&&t.cells[0].value!==undefined)?t.cells[0].value:0;
           if (window.specialBetsEnabled && ["TOTAL WIN", "HIGH. POS. WIN", "TOTAL WIN PP", "AVG. WIN"].includes(t.label)) {
-              const combo = bestSpecialCombo();
+              // Normal bets are left in place alongside special bets this
+              // week, so these four rows come from the unified normal+
+              // special combo engine instead of special bets alone -- see
+              // bestUnifiedCombo()'s own comment.
+              const combo = bestUnifiedCombo();
               if (t.label === "TOTAL WIN" || t.label === "HIGH. POS. WIN") native = combo.total;
               else if (t.label === "TOTAL WIN PP") native = combo.total / PLAYERS.length;
-              else { // AVG. WIN — average potentialWin across still-alive special bets
-                  const alive = (window.specialBets || []).filter(b => evaluateBetOverallStatus(b) !== 'MISSED');
-                  native = alive.length ? alive.reduce((sum, b) => sum + (b.potentialWin || 0), 0) / alive.length : 0;
+              else { // AVG. WIN — average win across every still-alive item, normal or special
+                  const items = buildUnifiedComboItems();
+                  native = items.length ? items.reduce((sum, it) => sum + (it.win || 0), 0) / items.length : 0;
               }
               converted = window.eurRate ? native * window.eurRate : native; // eurRate is GBP-per-1-EUR (ECB convention) -- EUR -> GBP is *, not /
           }
@@ -5753,6 +5760,187 @@ function bestSpecialCombo() {
 
 function hasAnySpecialCombos() {
   return bestSpecialCombo().bets.length >= 2;
+}
+
+// =====================================================================
+// UNIFIED REGULAR + SPECIAL COMBO ENGINE
+// Added 2026-12-25 for the week normal bets are left in place AND special
+// bets are also turned on -- "winning combos" and the summary totals need
+// to consider BOTH pools together, since a normal pick and a special bet
+// can disagree on the very same match (e.g. a normal MATCH_WINNER pick
+// says Arsenal win, a special bet's leg says they don't) exactly the same
+// way two normal columns already can. Two separate combo searches glued
+// together afterward could show an impossible combined total; this one
+// shared backtracking search (same shape as bestSpecialCombo() above)
+// over a single unified item list is what rules that out. Only used
+// while specialBetsEnabled is true -- a normal-only week (every other
+// week of the season) is untouched, still driven by hasAnyCombos()/
+// openCombosModal() exactly as before.
+// =====================================================================
+
+function comboIsScore(v) { return /^\d+\s*[-:]\s*\d+$/.test(String(v).toUpperCase().trim()); }
+function comboIsOver(v) { const s = String(v).toUpperCase().trim(); return s.indexOf('GOAL') !== -1 || /^O\s*\d/.test(s); }
+
+// One normal bet column's per-match outcome constraints, expressed in the
+// same team-code-or-DRAW terms impliedOutcome() already uses for special
+// legs, so the two compare directly. exactScore rides alongside the
+// derived outcome bucket -- two different correct-score picks on the same
+// match always conflict even when they land in the same bucket (2-0 and
+// 3-0 are both "home win" but can't both be literally true), same rule
+// hasAnyCombos()/openCombosModal() already apply between two normal picks.
+function comboNormalOutcomes(colIdx) {
+  const outcomes = {};
+  (window.allMatches || []).forEach(m => {
+    const c = m.cells[colIdx];
+    if (!c || !c.value) return;
+    const v = String(c.value).toUpperCase().trim();
+    if (comboIsOver(v)) return; // over-goals never blocks a combo
+    const [hC, aC] = m.match.split('-').map(s => s.trim().toUpperCase());
+    if (comboIsScore(v)) {
+      const [h, a] = v.split(/[-:]/).map(x => parseInt(x.trim()));
+      outcomes[m.match] = { outcome: h > a ? hC : (a > h ? aC : 'DRAW'), exactScore: v.replace(/\s/g, '') };
+      return;
+    }
+    let outcome = null;
+    if (v === '1' || v === 'H' || v === 'HOME' || v === hC) outcome = hC;
+    else if (v === '2' || v === 'A' || v === 'AWAY' || v === aC) outcome = aC;
+    else if (v === 'X' || v === 'D' || v === 'DRAW') outcome = 'DRAW';
+    if (outcome) outcomes[m.match] = { outcome, exactScore: null };
+  });
+  return outcomes;
+}
+
+// Same idea for one special bet's legs -- only the outcome-determining leg
+// types (impliedOutcome() already knows which) ever constrain a match;
+// every other leg type (goalscorer, cards, etc.) never blocks, exactly
+// like specialBetsConflict() already treats them.
+function comboSpecialOutcomes(bet) {
+  const outcomes = {};
+  bet.legs.forEach(leg => {
+    const outcome = impliedOutcome(leg);
+    if (!outcome) return;
+    outcomes[leg.match] = {
+      outcome,
+      exactScore: leg.type === 'CORRECT_SCORE' ? String(leg.target).replace(/\s/g, '') : null
+    };
+  });
+  return outcomes;
+}
+
+function comboItemsConflict(a, b) {
+  for (const match in a.outcomes) {
+    const ob = b.outcomes[match];
+    if (!ob) continue;
+    const oa = a.outcomes[match];
+    if (oa.exactScore && ob.exactScore) { if (oa.exactScore !== ob.exactScore) return true; continue; }
+    if (oa.outcome !== ob.outcome) return true;
+  }
+  return false;
+}
+
+// Same dead-column filter hasAnyCombos()/openCombosModal() already use,
+// kept in sync by hand the same way those two already are with each other.
+function comboIsDeadColumn(idx) {
+  const h = window.globalHeaders && window.globalHeaders[idx];
+  if (h && (h.status === 'red' || h.status === '#ff4d4d' || h.color === 'red')) return true;
+  return (window.allMatches || []).some((m) => {
+    const c = m.cells[idx];
+    if (!c || !c.value) return false;
+    const st = m.status ? String(m.status).trim().toUpperCase() : '';
+    if (isWrongColor(c.color) && st === 'FT') return true;
+    if (isGrayColor(c.color)) return true;
+    return false;
+  });
+}
+
+function buildUnifiedComboItems() {
+  const items = [];
+  if (window.globalHeaders && window.allMatches) {
+    window.globalHeaders.forEach((h, idx) => {
+      if (comboIsDeadColumn(idx)) return;
+      const win = window.winData && window.winData[idx] ? (window.winData[idx].value || 0) : 0;
+      items.push({ kind: 'normal', idx, player: h.name, win, outcomes: comboNormalOutcomes(idx) });
+    });
+  }
+  (window.specialBets || []).forEach(bet => {
+    if (evaluateBetOverallStatus(bet) === 'MISSED') return;
+    items.push({ kind: 'special', bet, player: bet.player, win: bet.potentialWin || 0, outcomes: comboSpecialOutcomes(bet) });
+  });
+  return items;
+}
+
+// Best (max total win) set of mutually-compatible items across BOTH pools
+// together -- same small recursive skip/include search as bestSpecialCombo()
+// above, just over the unified list, so a normal pick and a special bet
+// that disagree on the same match's result can never both land in the
+// same winning combo.
+function bestUnifiedCombo() {
+  const items = buildUnifiedComboItems();
+  let best = { total: 0, items: [] };
+  function search(i, chosen, total) {
+    if (i === items.length) {
+      if (total > best.total) best = { total, items: chosen.slice() };
+      return;
+    }
+    search(i + 1, chosen, total);
+    const cand = items[i];
+    if (chosen.every(x => !comboItemsConflict(x, cand))) {
+      chosen.push(cand);
+      search(i + 1, chosen, total + (cand.win || 0));
+      chosen.pop();
+    }
+  }
+  search(0, [], 0);
+  return best;
+}
+
+function hasAnyUnifiedCombos() {
+  return bestUnifiedCombo().items.length >= 1;
+}
+
+function openUnifiedCombosModal() {
+  vibe();
+  const container = document.getElementById('combosContent');
+  container.innerHTML = '';
+  document.getElementById('modalCombos').classList.add('active');
+
+  const { total, items } = bestUnifiedCombo();
+  if (items.length < 1) {
+    container.innerHTML = "<div style='text-align:center; padding:40px 10px; opacity:0.6;'>No combos possible right now — keep playing!</div>";
+    return;
+  }
+
+  const AVATARS = PLAYER_AVATARS;
+  const header = document.createElement('div');
+  header.style.cssText = 'text-align:center;padding:10px 0 4px;';
+  header.innerHTML = `<div style="font-size:11px;font-weight:800;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;">Highest Possible Win</div><div style="font-size:22px;font-weight:900;color:var(--accent-green);">${formatEUR(total)}</div>`;
+  container.appendChild(header);
+
+  // Normal-column "Bet N" numbering -- same per-player sequential count
+  // openCombosModal()'s own getPlayerDisplay() already uses.
+  const normalPickNumber = (idx) => {
+    let count = 0;
+    for (let i = 0; i <= idx; i++) {
+      if (window.globalHeaders[i] && window.globalHeaders[i].name === window.globalHeaders[idx].name) count++;
+    }
+    return count;
+  };
+
+  items.forEach(item => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-soft);border-radius:10px;';
+    const avatarSrc = AVATARS[item.player] || '';
+    const title = item.kind === 'special' ? item.bet.id : ('Bet ' + normalPickNumber(item.idx));
+    row.innerHTML = `
+      ${avatarSrc ? `<img src="${avatarSrc}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;">` : ''}
+      <div style="flex:1;">
+        <div style="font-size:13px;font-weight:700;color:var(--text-main);">${title}</div>
+        <div style="font-size:11px;color:var(--text-muted);">${item.player}${item.kind === 'special' ? ' · Special Bet' : ''}</div>
+      </div>
+      <div style="font-weight:800;color:var(--accent-green);">${formatEUR(item.win || 0)}</div>
+    `;
+    container.appendChild(row);
+  });
 }
 
 // "What if?" — a hypothetical fold across the 3 shared first-bet games

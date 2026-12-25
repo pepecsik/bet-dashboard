@@ -5859,6 +5859,26 @@ function comboTotalGoalsFromExactScore(exactScore) {
   return parts[0] + parts[1];
 }
 
+function comboParseExactScore(exactScore) {
+  const parts = String(exactScore).split('-').map(Number);
+  if (parts.length !== 2 || parts.some(isNaN)) return null;
+  return { h: parts[0], a: parts[1] };
+}
+
+// A BTTS leg requires (YES) or rules out (NO) both teams scoring on that
+// match -- same category as the goal-count floor above: not a WINNER/DRAW
+// disagreement, but still something an exact scoreline elsewhere in the
+// combo can directly contradict (BTTS YES can never coexist with another
+// item's exact 3-0 on the same match -- the away side scored zero).
+function comboBttsByMatch(bet) {
+  const byMatch = {};
+  bet.legs.forEach(leg => {
+    if (leg.type !== 'BTTS') return;
+    byMatch[leg.match] = String(leg.target).trim().toUpperCase() !== 'NO'; // true = both must score, false = at least one mustn't
+  });
+  return byMatch;
+}
+
 function comboItemsConflict(a, b) {
   for (const match in a.outcomes) {
     const ob = b.outcomes[match];
@@ -5885,6 +5905,22 @@ function comboItemsConflict(a, b) {
       if (total !== null && total < b.minGoalsByMatch[match]) return true;
     }
   }
+  // BTTS feasibility: one side's own BTTS leg requires (or rules out) both
+  // teams scoring; the other side's exact scoreline can't contradict it.
+  for (const match in a.bttsByMatch) {
+    const ob = b.outcomes[match];
+    if (ob && ob.exactScore) {
+      const sc = comboParseExactScore(ob.exactScore);
+      if (sc && a.bttsByMatch[match] !== (sc.h > 0 && sc.a > 0)) return true;
+    }
+  }
+  for (const match in b.bttsByMatch) {
+    const oa = a.outcomes[match];
+    if (oa && oa.exactScore) {
+      const sc = comboParseExactScore(oa.exactScore);
+      if (sc && b.bttsByMatch[match] !== (sc.h > 0 && sc.a > 0)) return true;
+    }
+  }
   return false;
 }
 
@@ -5909,12 +5945,12 @@ function buildUnifiedComboItems() {
     window.globalHeaders.forEach((h, idx) => {
       if (comboIsDeadColumn(idx)) return;
       const win = window.winData && window.winData[idx] ? (window.winData[idx].value || 0) : 0;
-      items.push({ kind: 'normal', idx, player: h.name, win, outcomes: comboNormalOutcomes(idx), minGoalsByMatch: {} });
+      items.push({ kind: 'normal', idx, player: h.name, win, outcomes: comboNormalOutcomes(idx), minGoalsByMatch: {}, bttsByMatch: {} });
     });
   }
   (window.specialBets || []).forEach(bet => {
     if (evaluateBetOverallStatus(bet) === 'MISSED') return;
-    items.push({ kind: 'special', bet, player: bet.player, win: bet.potentialWin || 0, outcomes: comboSpecialOutcomes(bet), minGoalsByMatch: comboMinGoalsByMatch(bet) });
+    items.push({ kind: 'special', bet, player: bet.player, win: bet.potentialWin || 0, outcomes: comboSpecialOutcomes(bet), minGoalsByMatch: comboMinGoalsByMatch(bet), bttsByMatch: comboBttsByMatch(bet) });
   });
   return items;
 }

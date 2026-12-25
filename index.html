@@ -5812,8 +5812,10 @@ function comboNormalOutcomes(colIdx) {
 
 // Same idea for one special bet's legs -- only the outcome-determining leg
 // types (impliedOutcome() already knows which) ever constrain a match;
-// every other leg type (goalscorer, cards, etc.) never blocks, exactly
-// like specialBetsConflict() already treats them.
+// every other leg type (goalscorer, cards, etc.) never blocks a WINNER/
+// DRAW outcome, exactly like specialBetsConflict() already treats them.
+// They can still make an exact scoreline elsewhere impossible on a goal
+// COUNT basis though -- see comboMinGoalsByMatch() below for that one.
 function comboSpecialOutcomes(bet) {
   const outcomes = {};
   bet.legs.forEach(leg => {
@@ -5827,6 +5829,36 @@ function comboSpecialOutcomes(bet) {
   return outcomes;
 }
 
+// A GOALSCORER leg needs that named player to have scored at least once;
+// SCORE_2PLUS needs at least 2 from them. Two legs within the SAME bet
+// naming two different players on the same match both need their own
+// separate goal, so this is a real floor on that match's total goal count
+// -- one a fixed exact scoreline elsewhere in the combo can contradict
+// (three different named goalscorers can never coexist with another
+// item's exact 1-0 on the same match -- that's only one goal for three
+// people to have scored). SCORE_OR_ASSIST is deliberately excluded: an
+// assist alone doesn't guarantee a new goal.
+function comboMinGoalsByMatch(bet) {
+  const byMatch = {};
+  const seenPerMatch = {};
+  bet.legs.forEach(leg => {
+    if (leg.type !== 'GOALSCORER' && leg.type !== 'SCORE_2PLUS') return;
+    const need = leg.type === 'SCORE_2PLUS' ? 2 : 1;
+    const nameKey = String(leg.target).trim().toLowerCase();
+    if (!seenPerMatch[leg.match]) seenPerMatch[leg.match] = new Set();
+    if (seenPerMatch[leg.match].has(nameKey)) return; // same player named twice -- don't double count
+    seenPerMatch[leg.match].add(nameKey);
+    byMatch[leg.match] = (byMatch[leg.match] || 0) + need;
+  });
+  return byMatch;
+}
+
+function comboTotalGoalsFromExactScore(exactScore) {
+  const parts = String(exactScore).split('-').map(Number);
+  if (parts.length !== 2 || parts.some(isNaN)) return null;
+  return parts[0] + parts[1];
+}
+
 function comboItemsConflict(a, b) {
   for (const match in a.outcomes) {
     const ob = b.outcomes[match];
@@ -5834,6 +5866,24 @@ function comboItemsConflict(a, b) {
     const oa = a.outcomes[match];
     if (oa.exactScore && ob.exactScore) { if (oa.exactScore !== ob.exactScore) return true; continue; }
     if (oa.outcome !== ob.outcome) return true;
+  }
+  // Goal-count feasibility: one side's own named-goalscorer legs set a
+  // floor on that match's total goals; the other side's exact scoreline
+  // (its own CORRECT_SCORE leg, or a normal correct-score pick) can't be
+  // lower than that floor.
+  for (const match in a.minGoalsByMatch) {
+    const ob = b.outcomes[match];
+    if (ob && ob.exactScore) {
+      const total = comboTotalGoalsFromExactScore(ob.exactScore);
+      if (total !== null && total < a.minGoalsByMatch[match]) return true;
+    }
+  }
+  for (const match in b.minGoalsByMatch) {
+    const oa = a.outcomes[match];
+    if (oa && oa.exactScore) {
+      const total = comboTotalGoalsFromExactScore(oa.exactScore);
+      if (total !== null && total < b.minGoalsByMatch[match]) return true;
+    }
   }
   return false;
 }
@@ -5859,12 +5909,12 @@ function buildUnifiedComboItems() {
     window.globalHeaders.forEach((h, idx) => {
       if (comboIsDeadColumn(idx)) return;
       const win = window.winData && window.winData[idx] ? (window.winData[idx].value || 0) : 0;
-      items.push({ kind: 'normal', idx, player: h.name, win, outcomes: comboNormalOutcomes(idx) });
+      items.push({ kind: 'normal', idx, player: h.name, win, outcomes: comboNormalOutcomes(idx), minGoalsByMatch: {} });
     });
   }
   (window.specialBets || []).forEach(bet => {
     if (evaluateBetOverallStatus(bet) === 'MISSED') return;
-    items.push({ kind: 'special', bet, player: bet.player, win: bet.potentialWin || 0, outcomes: comboSpecialOutcomes(bet) });
+    items.push({ kind: 'special', bet, player: bet.player, win: bet.potentialWin || 0, outcomes: comboSpecialOutcomes(bet), minGoalsByMatch: comboMinGoalsByMatch(bet) });
   });
   return items;
 }

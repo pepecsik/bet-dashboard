@@ -5599,6 +5599,9 @@ function evaluateLeg(leg, m) {
     case 'SCORE_OR_ASSIST':
       if (playerScored(leg.target) || playerAssisted(leg.target)) return 'HIT';
       return isFinal ? 'MISSED' : 'PENDING';
+    case 'SCORE_OR_CARD':
+      if (playerScored(leg.target) || playerCarded(leg.target)) return 'HIT';
+      return isFinal ? 'MISSED' : 'PENDING';
     case 'SCORE_2PLUS':
       if (playerGoalCount(leg.target) >= 2) return 'HIT';
       return isFinal ? 'MISSED' : 'PENDING';
@@ -5707,6 +5710,13 @@ function evaluateLeg(leg, m) {
       if (p && (p.shots_on || 0) > threshold) return 'HIT';
       return isFinal ? 'MISSED' : 'PENDING';
     }
+    // Genuinely untracked data -- e.g. "2+ corners in EACH half" needs a
+    // half-time split API-Football's stats don't carry at all (corners and
+    // shots aren't individually timestamped events like goals/cards are).
+    // Always PENDING; resolved only by hand via the Override column once
+    // someone actually knows the result from watching the match.
+    case 'MANUAL':
+      return 'PENDING';
     default:
       return 'PENDING';
   }
@@ -6225,6 +6235,7 @@ function openSpecialBetModal(betId, matchId) {
       case 'CORRECT_SCORE': return `Correct Score: ${leg.target}`;
       case 'GOALSCORER': return `Anytime Goalscorer: ${leg.target}`;
       case 'SCORE_OR_ASSIST': return `To Score Or Assist: ${leg.target}`;
+      case 'SCORE_OR_CARD': return `To Score Or Be Carded: ${leg.target}`;
       case 'SCORE_2PLUS': return `To Score 2+ Goals: ${leg.target}`;
       case 'CARD': return `Shown A Card: ${leg.target}`;
       case 'CARDS_OVER': return `Over ${leg.target} Cards`;
@@ -6236,6 +6247,7 @@ function openSpecialBetModal(betId, matchId) {
       case 'CARDS_MOST': return `Most Cards: ${leg.target}`;
       case 'SHOTS_ON_TARGET_2PLUS': return `2+ Shots On Target: ${leg.target}`;
       case 'SHOTS_2PLUS': return `2+ Shots: ${leg.target}`;
+      case 'MANUAL': return `Manual Check: ${leg.target}`;
       case 'SHOTS_ON_TARGET_OVER': {
         const parts = String(leg.target).split(':');
         const threshold = parseFloat(parts[parts.length - 1]);

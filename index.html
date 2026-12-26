@@ -5585,6 +5585,31 @@ function evaluateLeg(leg, m) {
       if ((hScore + aScore) > parseFloat(leg.target)) return 'HIT';
       return isFinal ? 'MISSED' : 'PENDING';
     }
+    // One team's own goal total over a threshold (not the match total like
+    // GOALS_OVER above). Target packs the team code + threshold the same
+    // way SHOTS_ON_TARGET_OVER does: "LIV:2.5".
+    case 'TEAM_GOALS_OVER': {
+      if (!hasScore) return 'PENDING';
+      const parts = String(leg.target).split(':');
+      const threshold = parseFloat(parts[parts.length - 1]);
+      const teamCode = parts.slice(0, -1).join(':').trim().toUpperCase();
+      const teamScore = teamCode === homeCode ? hScore : (teamCode === awayCode ? aScore : null);
+      if (teamScore === null) return 'PENDING'; // target doesn't match either side -- never silently call it a miss
+      if (teamScore > threshold) return 'HIT';
+      return isFinal ? 'MISSED' : 'PENDING';
+    }
+    // Same idea for one team's own corner count. Reuses the same
+    // h_corners/a_corners CORNERS_MOST already reads.
+    case 'TEAM_CORNERS_OVER': {
+      const parts = String(leg.target).split(':');
+      const threshold = parseFloat(parts[parts.length - 1]);
+      const teamCode = parts.slice(0, -1).join(':').trim().toUpperCase();
+      const hC = (m.stats && m.stats.h_corners) || 0, aC = (m.stats && m.stats.a_corners) || 0;
+      const teamCorners = teamCode === homeCode ? hC : (teamCode === awayCode ? aC : null);
+      if (teamCorners === null) return 'PENDING';
+      if (teamCorners > threshold) return 'HIT';
+      return isFinal ? 'MISSED' : 'PENDING';
+    }
     case 'BTTS': {
       if (!hasScore) return 'PENDING';
       const bothScored = hScore > 0 && aScore > 0;
@@ -6261,6 +6286,18 @@ function openSpecialBetModal(betId, matchId) {
   const legLabel = (leg) => {
     switch (leg.type) {
       case 'GOALS_OVER': return `Over ${leg.target} Goals`;
+      case 'TEAM_GOALS_OVER': {
+        const parts = String(leg.target).split(':');
+        const threshold = parseFloat(parts[parts.length - 1]);
+        const code = parts.slice(0, -1).join(':').trim();
+        return `${code} Over ${threshold} Goals`;
+      }
+      case 'TEAM_CORNERS_OVER': {
+        const parts = String(leg.target).split(':');
+        const threshold = parseFloat(parts[parts.length - 1]);
+        const code = parts.slice(0, -1).join(':').trim();
+        return `${code} Over ${threshold} Corners`;
+      }
       case 'BTTS': return `Both Teams To Score: ${leg.target}`;
       case 'CORRECT_SCORE': return `Correct Score: ${leg.target}`;
       case 'GOALSCORER': return `Anytime Goalscorer: ${leg.target}`;

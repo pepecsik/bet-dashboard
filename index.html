@@ -5537,6 +5537,12 @@ function formatName(n){return n||""}
 // and the condition never happened \u2014 mirrors how the rest of the app treats
 // match status (nothing is a permanent loss while the match is still live).
 function evaluateLeg(leg, m) {
+  // Manual override: put "V" in the sheet's Override column for a leg to
+  // force it green by hand (e.g. the automated read looks wrong, or data
+  // for that stat never came through). Leave it blank and nothing changes
+  // -- every leg type below already falls back to MISSED on its own once
+  // its match is final, so there's nothing else to force for a dead leg.
+  if (String(leg.override || '').trim().toUpperCase() === 'V') return 'HIT';
   if (!m) return 'PENDING';
   const isFinal = m.status === 'FT';
   const events = (m.stats && m.stats.events) || [];

@@ -5644,6 +5644,23 @@ function evaluateLeg(leg, m) {
       if (p && (p.shots_on || 0) >= 2) return 'HIT';
       return isFinal ? 'MISSED' : 'PENDING';
     }
+    // General "N+ shots on target" (e.g. a real bet-builder "1+ Shots on
+    // Target" pick) -- SHOTS_ON_TARGET_2PLUS above only ever covers the
+    // fixed 2+ case. Target packs both the player name and the threshold
+    // into one cell as "Name:N" (same style WINNER_METHOD already combines
+    // team+method into one target string), since the sheet only has a
+    // single Target column per leg. Threshold is exclusive (">"), matching
+    // GOALS_OVER/CARDS_OVER's own convention -- "1+" is target "Name:0.5".
+    case 'SHOTS_ON_TARGET_OVER': {
+      const parts = String(leg.target).split(':');
+      const threshold = parseFloat(parts[parts.length - 1]);
+      const name = parts.slice(0, -1).join(':').trim();
+      const players = (m.stats && m.stats.players) || { h: [], a: [] };
+      const findPlayer = (n) => [...(players.h || []), ...(players.a || [])].find(p => nameIs(p.name || '', n));
+      const p = findPlayer(name);
+      if (p && (p.shots_on || 0) > threshold) return 'HIT';
+      return isFinal ? 'MISSED' : 'PENDING';
+    }
     default:
       return 'PENDING';
   }
@@ -6151,6 +6168,12 @@ function openSpecialBetModal(betId, matchId) {
       case 'SHOTS_ON_TARGET_MOST': return `Most Shots On Target: ${leg.target}`;
       case 'CARDS_MOST': return `Most Cards: ${leg.target}`;
       case 'SHOTS_ON_TARGET_2PLUS': return `2+ Shots On Target: ${leg.target}`;
+      case 'SHOTS_ON_TARGET_OVER': {
+        const parts = String(leg.target).split(':');
+        const threshold = parseFloat(parts[parts.length - 1]);
+        const name = parts.slice(0, -1).join(':').trim();
+        return `${Math.floor(threshold) + 1}+ Shots On Target: ${name}`;
+      }
       default: return `${leg.type}: ${leg.target}`;
     }
   };

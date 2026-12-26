@@ -1611,6 +1611,10 @@ img[alt="AVI"] {
 .dot-manual { background: #ff9900; box-shadow: 0 0 6px rgba(255,153,0,0.7); animation: manualPulse 1.6s ease-in-out infinite; }
 @keyframes manualPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 .special-bet.has-manual { box-shadow: 0 0 0 2px #ff9900 inset; }
+.bet.special-bet { flex-direction: column; gap: 3px; }
+.combo-pill-label { font-size: 11px; line-height: 1.1; }
+.combo-pill-dots { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; align-content: center; gap: 2px; max-width: 64px; }
+.mini-dot { width: 5px; height: 5px; border-radius: 50%; flex: none; }
 
 /* 2. SUMMARY BAR (Orange Draw) */
 .h2h-summary-box { background: var(--bg-soft); padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05); margin-bottom: 15px; }
@@ -4357,7 +4361,24 @@ function buildSpecialAndWhatIfPills(rr, m, opts) {
               } else {
                   pillText = 'COMBO';
               }
-              pillEl.textContent = pillText + (hasManualPending ? ' \u26A0' : '');
+              const label = document.createElement('div');
+              label.className = 'combo-pill-label';
+              label.textContent = pillText + (hasManualPending ? ' \u26A0' : '');
+              pillEl.appendChild(label);
+              // At-a-glance leg progress, without opening the modal -- one
+              // tiny dot per leg in this row's slice of the bet, same
+              // color/meaning as the modal's own big dots (legDotClass),
+              // just small enough to sit in the pill. Shows how many legs
+              // there are and how many are already decided; what each one
+              // actually needs still only shows once you open it.
+              const dotsRow = document.createElement('div');
+              dotsRow.className = 'combo-pill-dots';
+              legsHere.forEach(leg => {
+                  const dot = document.createElement('div');
+                  dot.className = 'mini-dot ' + legDotClass(leg, evaluateLeg(leg, m));
+                  dotsRow.appendChild(dot);
+              });
+              pillEl.appendChild(dotsRow);
               pillEl.style.cursor = 'pointer';
               pillEl.onclick = () => openSpecialBetModal(bet.id, m.match);
           }
@@ -6371,6 +6392,16 @@ function openSpecialCombosModal() {
   });
 }
 
+// Shared by the modal's leg rows AND the fixture-row pill's own at-a-glance
+// dots (buildSpecialAndWhatIfPills) -- same colors, same meaning, in both
+// places.
+function legDotClass(leg, status) {
+  if (status === 'HIT') return 'dot-W';
+  if (status === 'MISSED') return 'dot-L';
+  if (leg.type === 'MANUAL') return 'dot-manual'; // still PENDING, but flagged -- not trackable automatically, needs a human + the Override column
+  return 'dot-D';
+}
+
 function openSpecialBetModal(betId, matchId) {
   vibe();
   const bet = (window.specialBets || []).find(b => b.id === betId);
@@ -6439,19 +6470,12 @@ function openSpecialBetModal(betId, matchId) {
       default: return `${leg.type}: ${leg.target}`;
     }
   };
-  const dotClass = (leg, status) => {
-    if (status === 'HIT') return 'dot-W';
-    if (status === 'MISSED') return 'dot-L';
-    if (leg.type === 'MANUAL') return 'dot-manual'; // still PENDING, but flagged -- not trackable automatically, needs a human + the Override column
-    return 'dot-D';
-  };
-
   legs.forEach(leg => {
     const status = evaluateLeg(leg, m);
     const needsManualCheck = leg.type === 'MANUAL' && status === 'PENDING';
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:var(--bg-soft);border-radius:10px;' + (needsManualCheck ? 'border:1px solid #ff9900;' : '');
-    row.innerHTML = `<span style="font-size:13px;font-weight:600;color:var(--text-main);">${legLabel(leg)}${needsManualCheck ? ' <span style="color:#ff9900;font-weight:800;">\u26A0 CHECK MANUALLY</span>' : ''}</span><div class="big-dot ${dotClass(leg, status)}"></div>`;
+    row.innerHTML = `<span style="font-size:13px;font-weight:600;color:var(--text-main);">${legLabel(leg)}${needsManualCheck ? ' <span style="color:#ff9900;font-weight:800;">\u26A0 CHECK MANUALLY</span>' : ''}</span><div class="big-dot ${legDotClass(leg, status)}"></div>`;
     container.appendChild(row);
   });
 

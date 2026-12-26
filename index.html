@@ -4315,13 +4315,14 @@ function buildSpecialAndWhatIfPills(rr, m, opts) {
               // pending pill until someone actually opens the modal.
               const hasManualPending = legsHere.some(l => l.type === 'MANUAL' && evaluateLeg(l, m) === 'PENDING');
               if (hasManualPending) pillEl.classList.add('has-manual');
-              if (legsHere.length > 1) {
-                  pillEl.textContent = hasManualPending ? 'COMBO \u26A0' : 'COMBO';
-                  pillEl.style.cursor = 'pointer';
-                  pillEl.onclick = () => openSpecialBetModal(bet.id, m.match);
-              } else {
-                  pillEl.textContent = legsHere[0].target + (hasManualPending ? ' \u26A0' : '');
-              }
+              // Always open the modal, even for a single leg -- a bare
+              // target name in the pill (e.g. "Alexander Isak") never said
+              // what he actually needs to do (score? 2+ shots? fouled?),
+              // and that doesn't fit in a pill this small anyway. The modal
+              // already renders it properly via legLabel().
+              pillEl.textContent = hasManualPending ? 'COMBO \u26A0' : 'COMBO';
+              pillEl.style.cursor = 'pointer';
+              pillEl.onclick = () => openSpecialBetModal(bet.id, m.match);
           }
           rr.appendChild(pillEl);
       });

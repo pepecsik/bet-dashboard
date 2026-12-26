@@ -5577,8 +5577,13 @@ function evaluateLeg(leg, m) {
       if (!hasScore) return 'PENDING';
       const bothScored = hScore > 0 && aScore > 0;
       const wantYes = String(leg.target).trim().toUpperCase() !== 'NO';
+      // YES genuinely stays pending until it happens -- the other team can
+      // still score later. NO is the mirror of a draw pick: "not both
+      // scored yet" is already a fact at 0-0, live, same as everything
+      // else, and once broken it's permanently dead (goals don't get
+      // undone), so it never needs to wait for full-time either way.
       if (wantYes) return bothScored ? 'HIT' : (isFinal ? 'MISSED' : 'PENDING');
-      return bothScored ? 'MISSED' : (isFinal ? 'HIT' : 'PENDING');
+      return bothScored ? 'MISSED' : 'HIT';
     }
     case 'CORRECT_SCORE': {
       // Live the same way GOALS_OVER/CARD/etc. already are: green the

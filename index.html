@@ -5610,10 +5610,14 @@ function formatName(n){return n||""}
 function evaluateLeg(leg, m) {
   // Manual override: put "V" in the sheet's Override column for a leg to
   // force it green by hand (e.g. the automated read looks wrong, or data
-  // for that stat never came through). Leave it blank and nothing changes
-  // -- every leg type below already falls back to MISSED on its own once
-  // its match is final, so there's nothing else to force for a dead leg.
-  if (String(leg.override || '').trim().toUpperCase() === 'V') return 'HIT';
+  // for that stat never came through). Put "X" to force it dead instead --
+  // every tracked leg type already falls back to MISSED on its own once
+  // its match is final, so "X" only actually matters for a MANUAL leg
+  // (no data source at all, stays PENDING forever otherwise even once
+  // it's genuinely impossible, e.g. the player never came on).
+  const overrideVal = String(leg.override || '').trim().toUpperCase();
+  if (overrideVal === 'V') return 'HIT';
+  if (overrideVal === 'X') return 'MISSED';
   if (!m) return 'PENDING';
   const isFinal = m.status === 'FT';
   const events = (m.stats && m.stats.events) || [];

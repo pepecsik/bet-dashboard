@@ -5426,17 +5426,39 @@ function applyFilterLogic() {
         });
     }
 
+    // Same, for dead special bets -- same MISSED definition used everywhere
+    // else for them (header avatar color, pill color, combo ordering). This
+    // used to be missing entirely, so the ALIVE filter only ever knew about
+    // the sheet's own regular columns and left every special bet visible
+    // no matter its status.
+    const deadSpecialIndices = [];
+    if (window.specialBetOrder) {
+        window.specialBetOrder.forEach((bet, i) => {
+            if (evaluateBetOverallStatus(bet) === 'MISSED') deadSpecialIndices.push(i);
+        });
+    }
+
     // Toggle Columns in Header
-    document.querySelectorAll('.header-pill-wrapper').forEach(el => {
+    document.querySelectorAll('.header-pill-wrapper[data-col-idx]').forEach(el => {
         const idx = parseInt(el.getAttribute('data-col-idx'));
         if(activeFilters.alive && deadIndices.includes(idx)) el.classList.add('col-hidden');
         else el.classList.remove('col-hidden');
     });
+    document.querySelectorAll('.header-pill-wrapper.special-bet-header[data-special-idx]').forEach(el => {
+        const idx = parseInt(el.getAttribute('data-special-idx'));
+        if(activeFilters.alive && deadSpecialIndices.includes(idx)) el.classList.add('col-hidden');
+        else el.classList.remove('col-hidden');
+    });
 
     // Toggle Columns in Bet Rows
-    document.querySelectorAll('.bet').forEach(el => {
+    document.querySelectorAll('.bet[data-col-idx]').forEach(el => {
         const idx = parseInt(el.getAttribute('data-col-idx'));
         if(activeFilters.alive && deadIndices.includes(idx)) el.classList.add('col-hidden');
+        else el.classList.remove('col-hidden');
+    });
+    document.querySelectorAll('.bet.special-bet[data-special-idx]').forEach(el => {
+        const idx = parseInt(el.getAttribute('data-special-idx'));
+        if(activeFilters.alive && deadSpecialIndices.includes(idx)) el.classList.add('col-hidden');
         else el.classList.remove('col-hidden');
     });
 }

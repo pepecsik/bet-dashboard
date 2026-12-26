@@ -5630,6 +5630,20 @@ function evaluateLeg(leg, m) {
       if (winnerCode === String(leg.target).trim().toUpperCase()) return 'HIT';
       return isFinal ? 'MISSED' : 'PENDING';
     }
+    // "Double Chance" -- covers two of the three possible results (e.g.
+    // "Aston Villa or Draw"). Target packs both allowed outcomes into one
+    // cell as "AVI_DRAW" (team code or DRAW, either order), same
+    // underscore-joined convention WINNER_METHOD already uses. Same live
+    // principle as MATCH_WINNER: green the instant the current result is
+    // either of the two, flips back if it moves to the third, only a real
+    // miss once final.
+    case 'DOUBLE_CHANCE': {
+      if (!hasScore) return 'PENDING';
+      const winnerCode = hScore > aScore ? homeCode : (aScore > hScore ? awayCode : 'DRAW');
+      const allowed = String(leg.target).trim().toUpperCase().split('_');
+      if (allowed.includes(winnerCode)) return 'HIT';
+      return isFinal ? 'MISSED' : 'PENDING';
+    }
     case 'CORNERS_MOST': {
       const hC = (m.stats && m.stats.h_corners) || 0, aC = (m.stats && m.stats.a_corners) || 0;
       if (hC === aC) return isFinal ? 'MISSED' : 'PENDING';
@@ -5663,6 +5677,17 @@ function evaluateLeg(leg, m) {
       const findPlayer = (name) => [...(players.h || []), ...(players.a || [])].find(p => nameIs(p.name || '', name));
       const p = findPlayer(leg.target);
       if (p && (p.shots_on || 0) >= 2) return 'HIT';
+      return isFinal ? 'MISSED' : 'PENDING';
+    }
+    // "Player Shots" (total shots, on OR off target -- a different market
+    // from "Shots on Target" above). Same per-player data already comes
+    // through (processPlayers() in Code.gs writes both `shots` and
+    // `shots_on`), just reading the other field.
+    case 'SHOTS_2PLUS': {
+      const players = (m.stats && m.stats.players) || { h: [], a: [] };
+      const findPlayer = (name) => [...(players.h || []), ...(players.a || [])].find(p => nameIs(p.name || '', name));
+      const p = findPlayer(leg.target);
+      if (p && (p.shots || 0) >= 2) return 'HIT';
       return isFinal ? 'MISSED' : 'PENDING';
     }
     // General "N+ shots on target" (e.g. a real bet-builder "1+ Shots on
@@ -5750,6 +5775,7 @@ function impliedOutcome(leg) {
   const parts = String(leg.match || '').split('-').map(s => s.trim().toUpperCase());
   const [homeCode, awayCode] = parts;
   if (leg.type === 'MATCH_WINNER') return String(leg.target).trim().toUpperCase();
+  if (leg.type === 'DOUBLE_CHANCE') return String(leg.target).trim().toUpperCase().split('_');
   if (leg.type === 'WINNER_METHOD') {
     const m = String(leg.target).trim().toUpperCase().match(/^([A-Z]+)_(ET|PEN)$/);
     return m ? m[1] : null;
@@ -5922,13 +5948,23 @@ function comboBttsByMatch(bet) {
   return byMatch;
 }
 
+// outcome is normally a single team-code-or-DRAW string, but a DOUBLE_CHANCE
+// leg allows two of the three (e.g. ['AVI','DRAW']) -- normalize both sides
+// to arrays and check for any overlap, which also just reduces to the old
+// strict-equality check when both sides are single-element.
+function comboOutcomesOverlap(oa, ob) {
+  const aList = Array.isArray(oa) ? oa : [oa];
+  const bList = Array.isArray(ob) ? ob : [ob];
+  return aList.some(x => bList.includes(x));
+}
+
 function comboItemsConflict(a, b) {
   for (const match in a.outcomes) {
     const ob = b.outcomes[match];
     if (!ob) continue;
     const oa = a.outcomes[match];
     if (oa.exactScore && ob.exactScore) { if (oa.exactScore !== ob.exactScore) return true; continue; }
-    if (oa.outcome !== ob.outcome) return true;
+    if (!comboOutcomesOverlap(oa.outcome, ob.outcome)) return true;
   }
   // Goal-count feasibility: one side's own named-goalscorer legs set a
   // floor on that match's total goals; the other side's exact scoreline
@@ -6194,10 +6230,12 @@ function openSpecialBetModal(betId, matchId) {
       case 'CARDS_OVER': return `Over ${leg.target} Cards`;
       case 'WINNER_METHOD': return `Method Of Victory: ${leg.target}`;
       case 'MATCH_WINNER': return `Match Winner: ${leg.target}`;
+      case 'DOUBLE_CHANCE': return `Double Chance: ${String(leg.target).split('_').join(' or ')}`;
       case 'CORNERS_MOST': return `Most Corners: ${leg.target}`;
       case 'SHOTS_ON_TARGET_MOST': return `Most Shots On Target: ${leg.target}`;
       case 'CARDS_MOST': return `Most Cards: ${leg.target}`;
       case 'SHOTS_ON_TARGET_2PLUS': return `2+ Shots On Target: ${leg.target}`;
+      case 'SHOTS_2PLUS': return `2+ Shots: ${leg.target}`;
       case 'SHOTS_ON_TARGET_OVER': {
         const parts = String(leg.target).split(':');
         const threshold = parseFloat(parts[parts.length - 1]);

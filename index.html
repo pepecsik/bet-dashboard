@@ -4299,7 +4299,8 @@ function buildSpecialAndWhatIfPills(rr, m, opts) {
               pillEl.classList.add('empty');
           } else {
               const status = evaluateLegsSummary(legsHere, m);
-              const color = specialBetPillColor(status);
+              const pendingCount = legsHere.filter(l => evaluateLeg(l, m) === 'PENDING').length;
+              const color = specialBetPillColor(status, pendingCount);
               pillEl.style.setProperty('--bet-bg', color);
               pillEl.style.backgroundColor = color;
               if (legsHere.length > 1) {
@@ -4556,17 +4557,13 @@ function renderDashboard(data, opts){
                 } else if (status === 'MISSED') {
                     p.classList.add('status-red');
                 } else {
-                    // Still alive, nothing missed yet: exactly 1 leg left
-                    // unresolved is close enough to winning to shiver orange;
-                    // 2 or more is the same "too far away to call it close"
-                    // principle already used for goals-over bets elsewhere,
-                    // so it goes red instead.
+                    // Still alive, nothing missed yet: if only 1-2 legs are left
+                    // unresolved, it's close enough to winning to shiver orange.
                     const remaining = bet.legs.filter(leg => {
                         const m = (window.allMatches || []).find(mm => mm.match === leg.match);
                         return evaluateLeg(leg, m) === 'PENDING';
                     }).length;
-                    if (remaining === 1) p.classList.add('status-orange');
-                    else if (remaining >= 2) p.classList.add('status-red');
+                    if (remaining >= 1 && remaining <= 2) p.classList.add('status-orange');
                 }
 
                 wrapper.appendChild(p);
@@ -5685,9 +5682,14 @@ function evaluateLegsSummary(legs, m) {
   return 'PENDING';
 }
 
-function specialBetPillColor(status) {
+// pendingCount is scoped to just this one match's slice of the bet's legs.
+// Exactly 1 leg left in this match is close enough to shiver orange; 2 or
+// more is the same "too far away to call it close" principle already used
+// for goals-over bets, so it goes red instead.
+function specialBetPillColor(status, pendingCount) {
   if (status === 'HIT') return 'var(--accent-green)';
   if (status === 'MISSED') return '#ff4d4d';
+  if (pendingCount >= 2) return '#ff4d4d';
   return '#ff9900';
 }
 
@@ -6022,7 +6024,7 @@ function openUnifiedCombosModal() {
   document.getElementById('modalCombos').classList.add('active');
 
   const { total, items } = bestUnifiedCombo();
-  if (items.length < 1) {
+  if (items.length < 2) {
     container.innerHTML = "<div style='text-align:center; padding:40px 10px; opacity:0.6;'>No combos possible right now — keep playing!</div>";
     return;
   }

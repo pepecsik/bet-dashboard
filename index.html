@@ -4315,16 +4315,19 @@ function buildSpecialAndWhatIfPills(rr, m, opts) {
               // pending pill until someone actually opens the modal.
               const hasManualPending = legsHere.some(l => l.type === 'MANUAL' && evaluateLeg(l, m) === 'PENDING');
               if (hasManualPending) pillEl.classList.add('has-manual');
-              // A single MATCH_WINNER leg is already self-explanatory as a
-              // bare team code or "X" for a draw -- no need to hide that
-              // behind a tap. Everything else (a player stat, a threshold,
-              // multiple legs) doesn't fit in a pill this small and still
-              // opens the modal, same as before.
+              // A single MATCH_WINNER or DOUBLE_CHANCE leg is already
+              // self-explanatory as a bare team code (or "EVE - X" for a
+              // double chance) -- no need to hide that behind a tap.
+              // Everything else (a player stat, a threshold, multiple legs)
+              // doesn't fit in a pill this small and still opens the modal.
               const isSimpleWinnerLeg = legsHere.length === 1 && legsHere[0].type === 'MATCH_WINNER';
+              const isSimpleDoubleChanceLeg = legsHere.length === 1 && legsHere[0].type === 'DOUBLE_CHANCE';
               let pillText;
               if (isSimpleWinnerLeg) {
                   const target = String(legsHere[0].target).trim().toUpperCase();
                   pillText = target === 'DRAW' ? 'X' : target;
+              } else if (isSimpleDoubleChanceLeg) {
+                  pillText = String(legsHere[0].target).trim().toUpperCase().split('_').map(p => p === 'DRAW' ? 'X' : p).join(' - ');
               } else {
                   pillText = 'COMBO';
               }

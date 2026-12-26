@@ -4556,13 +4556,17 @@ function renderDashboard(data, opts){
                 } else if (status === 'MISSED') {
                     p.classList.add('status-red');
                 } else {
-                    // Still alive, nothing missed yet: if only 1-2 legs are left
-                    // unresolved, it's close enough to winning to shiver orange.
+                    // Still alive, nothing missed yet: exactly 1 leg left
+                    // unresolved is close enough to winning to shiver orange;
+                    // 2 or more is the same "too far away to call it close"
+                    // principle already used for goals-over bets elsewhere,
+                    // so it goes red instead.
                     const remaining = bet.legs.filter(leg => {
                         const m = (window.allMatches || []).find(mm => mm.match === leg.match);
                         return evaluateLeg(leg, m) === 'PENDING';
                     }).length;
-                    if (remaining >= 1 && remaining <= 2) p.classList.add('status-orange');
+                    if (remaining === 1) p.classList.add('status-orange');
+                    else if (remaining >= 2) p.classList.add('status-red');
                 }
 
                 wrapper.appendChild(p);
@@ -5997,8 +6001,12 @@ function bestUnifiedCombo() {
   return best;
 }
 
+// A "combo" means multiple compatible items combined -- a single
+// surviving bet on its own isn't a combo, just the best remaining single
+// option, so this requires at least 2 (matches hasAnySpecialCombos()'s
+// own >= 2 threshold above, which this unified version replaced).
 function hasAnyUnifiedCombos() {
-  return bestUnifiedCombo().items.length >= 1;
+  return bestUnifiedCombo().items.length >= 2;
 }
 
 function openUnifiedCombosModal() {

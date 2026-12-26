@@ -5769,6 +5769,18 @@ function evaluateLeg(leg, m) {
       if (p && (p.foulsCommitted || 0) > threshold) return 'HIT';
       return isFinal ? 'MISSED' : 'PENDING';
     }
+    // General "N+ times fouled" -- same relationship to FOULED_1PLUS as
+    // FOULS_COMMITTED_OVER has to FOULS_COMMITTED_1PLUS.
+    case 'FOULED_OVER': {
+      const parts = String(leg.target).split(':');
+      const threshold = parseFloat(parts[parts.length - 1]);
+      const name = parts.slice(0, -1).join(':').trim();
+      const players = (m.stats && m.stats.players) || { h: [], a: [] };
+      const findPlayer = (n) => [...(players.h || []), ...(players.a || [])].find(p => nameIs(p.name || '', n));
+      const p = findPlayer(name);
+      if (p && (p.fouled || 0) > threshold) return 'HIT';
+      return isFinal ? 'MISSED' : 'PENDING';
+    }
     // General "N+ shots on target" (e.g. a real bet-builder "1+ Shots on
     // Target" pick) -- SHOTS_ON_TARGET_2PLUS above only ever covers the
     // fixed 2+ case. Target packs both the player name and the threshold
@@ -6344,6 +6356,12 @@ function openSpecialBetModal(betId, matchId) {
         const threshold = parseFloat(parts[parts.length - 1]);
         const name = parts.slice(0, -1).join(':').trim();
         return `To Commit ${Math.floor(threshold) + 1}+ Fouls: ${name}`;
+      }
+      case 'FOULED_OVER': {
+        const parts = String(leg.target).split(':');
+        const threshold = parseFloat(parts[parts.length - 1]);
+        const name = parts.slice(0, -1).join(':').trim();
+        return `To Be Fouled ${Math.floor(threshold) + 1}+ Times: ${name}`;
       }
       case 'MANUAL': return `Manual Check: ${leg.target}`;
       case 'SHOTS_ON_TARGET_OVER': {

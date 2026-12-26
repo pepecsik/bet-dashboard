@@ -4315,12 +4315,20 @@ function buildSpecialAndWhatIfPills(rr, m, opts) {
               // pending pill until someone actually opens the modal.
               const hasManualPending = legsHere.some(l => l.type === 'MANUAL' && evaluateLeg(l, m) === 'PENDING');
               if (hasManualPending) pillEl.classList.add('has-manual');
-              // Always open the modal, even for a single leg -- a bare
-              // target name in the pill (e.g. "Alexander Isak") never said
-              // what he actually needs to do (score? 2+ shots? fouled?),
-              // and that doesn't fit in a pill this small anyway. The modal
-              // already renders it properly via legLabel().
-              pillEl.textContent = hasManualPending ? 'COMBO \u26A0' : 'COMBO';
+              // A single MATCH_WINNER leg is already self-explanatory as a
+              // bare team code or "X" for a draw -- no need to hide that
+              // behind a tap. Everything else (a player stat, a threshold,
+              // multiple legs) doesn't fit in a pill this small and still
+              // opens the modal, same as before.
+              const isSimpleWinnerLeg = legsHere.length === 1 && legsHere[0].type === 'MATCH_WINNER';
+              let pillText;
+              if (isSimpleWinnerLeg) {
+                  const target = String(legsHere[0].target).trim().toUpperCase();
+                  pillText = target === 'DRAW' ? 'X' : target;
+              } else {
+                  pillText = 'COMBO';
+              }
+              pillEl.textContent = pillText + (hasManualPending ? ' \u26A0' : '');
               pillEl.style.cursor = 'pointer';
               pillEl.onclick = () => openSpecialBetModal(bet.id, m.match);
           }

@@ -5581,9 +5581,12 @@ function evaluateLeg(leg, m) {
       return bothScored ? 'MISSED' : (isFinal ? 'HIT' : 'PENDING');
     }
     case 'CORRECT_SCORE': {
-      if (!isFinal) return 'PENDING'; // score can still change until full-time
+      // Live the same way GOALS_OVER/CARD/etc. already are: green the
+      // instant the current score matches, flips back to pending the
+      // moment another goal changes it, only a real MISS once final.
       if (!hasScore) return 'PENDING';
-      return (`${hScore}-${aScore}` === String(leg.target).replace(/\s/g, '')) ? 'HIT' : 'MISSED';
+      const matches = (`${hScore}-${aScore}` === String(leg.target).replace(/\s/g, ''));
+      return matches ? 'HIT' : (isFinal ? 'MISSED' : 'PENDING');
     }
     case 'GOALSCORER':
       if (playerScored(leg.target)) return 'HIT';
@@ -5615,24 +5618,28 @@ function evaluateLeg(leg, m) {
       return (m.wasAET && !m.penaltyWinner) ? 'HIT' : 'MISSED'; // ET win, not decided by pens
     }
     case 'MATCH_WINNER': {
-      if (!isFinal || !hasScore) return 'PENDING';
+      // Live the current leader/draw, same as everything else -- can flip
+      // back and forth as the score changes, only locks in at full-time.
+      if (!hasScore) return 'PENDING';
       const winnerCode = hScore > aScore ? homeCode : (aScore > hScore ? awayCode : 'DRAW');
-      return winnerCode === String(leg.target).trim().toUpperCase() ? 'HIT' : 'MISSED';
+      if (winnerCode === String(leg.target).trim().toUpperCase()) return 'HIT';
+      return isFinal ? 'MISSED' : 'PENDING';
     }
     case 'CORNERS_MOST': {
-      if (!isFinal) return 'PENDING';
       const hC = (m.stats && m.stats.h_corners) || 0, aC = (m.stats && m.stats.a_corners) || 0;
-      if (hC === aC) return 'MISSED';
-      return (hC > aC ? homeCode : awayCode) === String(leg.target).trim().toUpperCase() ? 'HIT' : 'MISSED';
+      if (hC === aC) return isFinal ? 'MISSED' : 'PENDING';
+      const leadingCode = hC > aC ? homeCode : awayCode;
+      if (leadingCode === String(leg.target).trim().toUpperCase()) return 'HIT';
+      return isFinal ? 'MISSED' : 'PENDING';
     }
     case 'SHOTS_ON_TARGET_MOST': {
-      if (!isFinal) return 'PENDING';
       const hS = (m.stats && m.stats.h_shots) || 0, aS = (m.stats && m.stats.a_shots) || 0;
-      if (hS === aS) return 'MISSED';
-      return (hS > aS ? homeCode : awayCode) === String(leg.target).trim().toUpperCase() ? 'HIT' : 'MISSED';
+      if (hS === aS) return isFinal ? 'MISSED' : 'PENDING';
+      const leadingCode = hS > aS ? homeCode : awayCode;
+      if (leadingCode === String(leg.target).trim().toUpperCase()) return 'HIT';
+      return isFinal ? 'MISSED' : 'PENDING';
     }
     case 'CARDS_MOST': {
-      if (!isFinal) return 'PENDING';
       const lineups = (m.stats && m.stats.lineups) || { h: {}, a: {} };
       const inRoster = (roster, name) => roster && ((roster.start || []).some(p => nameIs(p.name, name)) || (roster.sub || []).some(p => nameIs(p.name, name)));
       const sideOf = (name) => inRoster(lineups.h, name) ? 'H' : (inRoster(lineups.a, name) ? 'A' : null);
@@ -5641,8 +5648,10 @@ function evaluateLeg(leg, m) {
         const side = sideOf(e.player || '');
         if (side === 'H') hCards++; else if (side === 'A') aCards++;
       });
-      if (hCards === aCards) return 'MISSED';
-      return (hCards > aCards ? homeCode : awayCode) === String(leg.target).trim().toUpperCase() ? 'HIT' : 'MISSED';
+      if (hCards === aCards) return isFinal ? 'MISSED' : 'PENDING';
+      const leadingCode = hCards > aCards ? homeCode : awayCode;
+      if (leadingCode === String(leg.target).trim().toUpperCase()) return 'HIT';
+      return isFinal ? 'MISSED' : 'PENDING';
     }
     case 'SHOTS_ON_TARGET_2PLUS': {
       const players = (m.stats && m.stats.players) || { h: [], a: [] };

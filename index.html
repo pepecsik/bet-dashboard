@@ -1605,6 +1605,12 @@ img[alt="AVI"] {
 .dot-D { background: #aaa; }
 .dot-L { background: #ff4d4d; }
 .dot-\? { background: #2b3038; border: 1px solid #444; box-shadow: inset 0 0 2px #000; }
+/* Unresolved MANUAL leg (no data source at all -- needs a human to check
+   and type V) -- deliberately louder than the plain grey "still pending"
+   dot so it reads as "go look at this" rather than "just wait." */
+.dot-manual { background: #ff9900; box-shadow: 0 0 6px rgba(255,153,0,0.7); animation: manualPulse 1.6s ease-in-out infinite; }
+@keyframes manualPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+.special-bet.has-manual { box-shadow: 0 0 0 2px #ff9900 inset; }
 
 /* 2. SUMMARY BAR (Orange Draw) */
 .h2h-summary-box { background: var(--bg-soft); padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05); margin-bottom: 15px; }
@@ -4303,12 +4309,18 @@ function buildSpecialAndWhatIfPills(rr, m, opts) {
               const color = specialBetPillColor(status, pendingCount);
               pillEl.style.setProperty('--bet-bg', color);
               pillEl.style.backgroundColor = color;
+              // Flag at a glance when this match has an untracked MANUAL
+              // leg still waiting on a human (the Override column) --
+              // without this, it looks identical to any other still-live
+              // pending pill until someone actually opens the modal.
+              const hasManualPending = legsHere.some(l => l.type === 'MANUAL' && evaluateLeg(l, m) === 'PENDING');
+              if (hasManualPending) pillEl.classList.add('has-manual');
               if (legsHere.length > 1) {
-                  pillEl.textContent = 'COMBO';
+                  pillEl.textContent = hasManualPending ? 'COMBO \u26A0' : 'COMBO';
                   pillEl.style.cursor = 'pointer';
                   pillEl.onclick = () => openSpecialBetModal(bet.id, m.match);
               } else {
-                  pillEl.textContent = legsHere[0].target;
+                  pillEl.textContent = legsHere[0].target + (hasManualPending ? ' \u26A0' : '');
               }
           }
           rr.appendChild(pillEl);
@@ -6257,13 +6269,19 @@ function openSpecialBetModal(betId, matchId) {
       default: return `${leg.type}: ${leg.target}`;
     }
   };
-  const dotClass = (status) => status === 'HIT' ? 'dot-W' : status === 'MISSED' ? 'dot-L' : 'dot-D';
+  const dotClass = (leg, status) => {
+    if (status === 'HIT') return 'dot-W';
+    if (status === 'MISSED') return 'dot-L';
+    if (leg.type === 'MANUAL') return 'dot-manual'; // still PENDING, but flagged -- not trackable automatically, needs a human + the Override column
+    return 'dot-D';
+  };
 
   legs.forEach(leg => {
     const status = evaluateLeg(leg, m);
+    const needsManualCheck = leg.type === 'MANUAL' && status === 'PENDING';
     const row = document.createElement('div');
-    row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:var(--bg-soft);border-radius:10px;';
-    row.innerHTML = `<span style="font-size:13px;font-weight:600;color:var(--text-main);">${legLabel(leg)}</span><div class="big-dot ${dotClass(status)}"></div>`;
+    row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:var(--bg-soft);border-radius:10px;' + (needsManualCheck ? 'border:1px solid #ff9900;' : '');
+    row.innerHTML = `<span style="font-size:13px;font-weight:600;color:var(--text-main);">${legLabel(leg)}${needsManualCheck ? ' <span style="color:#ff9900;font-weight:800;">\u26A0 CHECK MANUALLY</span>' : ''}</span><div class="big-dot ${dotClass(leg, status)}"></div>`;
     container.appendChild(row);
   });
 

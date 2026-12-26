@@ -5708,6 +5708,21 @@ function evaluateLeg(leg, m) {
       if (p && (p.shots || 0) >= 2) return 'HIT';
       return isFinal ? 'MISSED' : 'PENDING';
     }
+    case 'TACKLES_1PLUS': {
+      const players = (m.stats && m.stats.players) || { h: [], a: [] };
+      const findPlayer = (name) => [...(players.h || []), ...(players.a || [])].find(p => nameIs(p.name || '', name));
+      const p = findPlayer(leg.target);
+      if (p && (p.tackles || 0) >= 1) return 'HIT';
+      return isFinal ? 'MISSED' : 'PENDING';
+    }
+    // FOULED_1PLUS/FOULS_COMMITTED_1PLUS fall through to the default case
+    // below (always PENDING, same as MANUAL) until Code.gs's
+    // processPlayers() is patched to capture `fouled`/`foulsCommitted` per
+    // player -- only a team-wide total exists today. Deliberately NOT given
+    // a real case yet: reading a field that doesn't exist and treating
+    // "undefined" as "never happened" would silently turn these MISSED at
+    // full-time instead of correctly flagging them as still needing the
+    // backend patch.
     // General "N+ shots on target" (e.g. a real bet-builder "1+ Shots on
     // Target" pick) -- SHOTS_ON_TARGET_2PLUS above only ever covers the
     // fixed 2+ case. Target packs both the player name and the threshold
@@ -6263,6 +6278,9 @@ function openSpecialBetModal(betId, matchId) {
       case 'CARDS_MOST': return `Most Cards: ${leg.target}`;
       case 'SHOTS_ON_TARGET_2PLUS': return `2+ Shots On Target: ${leg.target}`;
       case 'SHOTS_2PLUS': return `2+ Shots: ${leg.target}`;
+      case 'TACKLES_1PLUS': return `1+ Tackles: ${leg.target}`;
+      case 'FOULED_1PLUS': return `To Be Fouled 1+ Times: ${leg.target}`;
+      case 'FOULS_COMMITTED_1PLUS': return `To Commit 1+ Fouls: ${leg.target}`;
       case 'MANUAL': return `Manual Check: ${leg.target}`;
       case 'SHOTS_ON_TARGET_OVER': {
         const parts = String(leg.target).split(':');

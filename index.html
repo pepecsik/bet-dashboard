@@ -3836,31 +3836,56 @@ function applyColumnOrder(headers, matches, betSummary) {
   if (!headers || !headers.length) return;
   const stats = computeColumnStats(headers, matches, betSummary);
   const ranks = rankColumns(stats);
-  const indices = headers.map((_, i) => i);
-  // Stable sort: ties (including two "no bet placed" columns, rank===null)
-  // keep their original relative position -- same D,E,F,G,H,I sequence the
-  // sheet itself would never reorder anyway.
-  indices.sort((a, b) => {
-    const ra = ranks[a] == null ? Infinity : ranks[a];
-    const rb = ranks[b] == null ? Infinity : ranks[b];
-    return ra - rb || a - b;
+
+  // One combined list, regular columns AND special bets together, so a
+  // dead column of EITHER kind sorts after every still-alive column of
+  // EITHER kind -- special bets used to be pinned in a fixed block after
+  // ALL regular columns regardless of aliveness, which let a dead regular
+  // bet sit in front of a still-alive special bet. Within each alive/dead
+  // tier, regular columns still come before special bets (unchanged
+  // relative convention -- only the dead/alive split is new), and each
+  // kind keeps its own existing within-kind rank as the tiebreak.
+  const specialBets = window.specialBetOrder || [];
+  const items = [];
+  headers.forEach((h, i) => {
+    items.push({ kind: 'regular', idx: i, isDead: !!stats[i].isDead, rank: ranks[i] == null ? Infinity : ranks[i], appendOrder: i });
   });
-  const orderByIndex = new Array(headers.length);
-  indices.forEach((origIdx, pos) => { orderByIndex[origIdx] = pos; });
+  specialBets.forEach((bet, i) => {
+    items.push({ kind: 'special', idx: i, isDead: evaluateBetOverallStatus(bet) === 'MISSED', rank: specialBetSortKey(bet), appendOrder: headers.length + i });
+  });
+  items.sort((a, b) => {
+    if (a.isDead !== b.isDead) return a.isDead ? 1 : -1;
+    if (a.kind !== b.kind) return a.kind === 'regular' ? -1 : 1;
+    return (a.rank - b.rank) || (a.appendOrder - b.appendOrder);
+  });
+
+  const regularOrder = new Array(headers.length);
+  const specialOrder = new Array(specialBets.length);
+  items.forEach((item, pos) => {
+    if (item.kind === 'regular') regularOrder[item.idx] = pos;
+    else specialOrder[item.idx] = pos;
+  });
 
   document.querySelectorAll('#right .header-pill-wrapper[data-col-idx]').forEach(el => {
     const idx = parseInt(el.getAttribute('data-col-idx'), 10);
-    if (orderByIndex[idx] !== undefined) el.style.order = orderByIndex[idx];
+    if (regularOrder[idx] !== undefined) el.style.order = regularOrder[idx];
   });
   document.querySelectorAll('#right .bet[data-col-idx]').forEach(el => {
     const idx = parseInt(el.getAttribute('data-col-idx'), 10);
-    if (orderByIndex[idx] !== undefined) el.style.order = orderByIndex[idx];
+    if (regularOrder[idx] !== undefined) el.style.order = regularOrder[idx];
   });
-  // Special-bet/what-if columns don't participate in the ranking (they're
-  // not one of the sheet's D:I columns) -- pin them after every regular
-  // column, same relative order among themselves as they were appended in.
-  document.querySelectorAll('#right .header-pill-wrapper.special-bet-header, #right .header-pill-wrapper.whatif-header, #right .bet.special-bet, #right .bet.whatif-pill')
-    .forEach(el => { el.style.order = headers.length; });
+  document.querySelectorAll('#right .header-pill-wrapper.special-bet-header[data-special-idx]').forEach(el => {
+    const idx = parseInt(el.getAttribute('data-special-idx'), 10);
+    if (specialOrder[idx] !== undefined) el.style.order = specialOrder[idx];
+  });
+  document.querySelectorAll('#right .bet.special-bet[data-special-idx]').forEach(el => {
+    const idx = parseInt(el.getAttribute('data-special-idx'), 10);
+    if (specialOrder[idx] !== undefined) el.style.order = specialOrder[idx];
+  });
+  // What-if is always a single column, unaffected by this -- still pinned
+  // at the very end, same as before.
+  document.querySelectorAll('#right .header-pill-wrapper.whatif-header, #right .bet.whatif-pill')
+    .forEach(el => { el.style.order = items.length; });
 }
 
 function patchFastScores(data) {
@@ -4295,11 +4320,12 @@ function buildSpecialAndWhatIfPills(rr, m, opts) {
   // special-bet avatars. Blank on any match that particular bet doesn't
   // touch, so single-match bets show exactly one pill, not two.
   if (window.specialBetsEnabled && window.specialBetOrder && window.specialBetOrder.length) {
-      window.specialBetOrder.forEach(bet => {
+      window.specialBetOrder.forEach((bet, specialIdx) => {
           const legsHere = bet.legs.filter(l => l.match === m.match);
 
           const pillEl = document.createElement('div');
           pillEl.className = 'bet special-bet';
+          pillEl.setAttribute('data-special-idx', specialIdx);
           if (legsHere.length === 0) {
               pillEl.style.setProperty('--bet-bg', 'transparent');
               pillEl.classList.add('empty');
@@ -4553,9 +4579,10 @@ function renderDashboard(data, opts){
         // columns in the same fixed order every row below uses — a "Special Bets"
         // section, so a player with 3 special bets gets 3 separate avatar slots.
         if (window.specialBetOrder && window.specialBetOrder.length) {
-            window.specialBetOrder.forEach(bet => {
+            window.specialBetOrder.forEach((bet, specialIdx) => {
                 const wrapper = document.createElement("div");
                 wrapper.className = "header-pill-wrapper special-bet-header";
+                wrapper.setAttribute('data-special-idx', specialIdx);
                 const p = document.createElement("div");
                 p.className = "header-pill";
                 if (AVATARS[bet.player]) { p.classList.add("has-avatar"); p.innerHTML = `<img src="${AVATARS[bet.player]}" class="avatar-img" alt="${bet.player}">`; }

@@ -488,6 +488,13 @@
           <button class="action" id="btnPreviewEmail" onclick="runPreviewMatchweekEmail()">Preview Email</button>
           <div class="status-msg" id="msgPreviewEmail" style="display:none;"></div>
         </div>
+
+        <div class="step-card">
+          <div class="step-title">6. Check Special Bet Names</div>
+          <div class="step-desc">Checks every special-bet leg that names a player (goalscorer, cards, shots on target, etc.) against that match's real lineup -- flags a typo or a player who isn't even playing, before kickoff instead of discovering it at full-time. Lineups usually aren't posted until ~60 min before kickoff, so run this again close to kickoff if it comes back "not posted yet."</div>
+          <button class="action" id="btnCheckNames" onclick="runCheckSpecialBetNames()">Check Names</button>
+          <div id="checkNamesResult"></div>
+        </div>
       </div>
     </div>
 
@@ -816,6 +823,107 @@ function loadBetsGrid() {
     document.getElementById('betsGridContent').innerHTML = renderBetsGrid(data);
   }).catch(() => {
     document.getElementById('betsGridContent').innerHTML = '<div class="placeholder">Failed to load.</div>';
+  });
+}
+
+// ---- Special Bet Name Check (ported name-matching, same rules index.html's
+// own evaluateLeg() uses to decide HIT/MISS, so "found in lineup" here means
+// the same thing it'll mean once the match is live) ----
+function sbNormalizeNameAdmin(str) {
+  if (!str) return "";
+  let s = str.toLowerCase();
+  const map = {
+    'ø': 'o', 'ß': 'ss', 'ı': 'i', 'ş': 's', 'ğ': 'g', 'ç': 'c',
+    'ü': 'u', 'ö': 'o', 'ä': 'a', 'ñ': 'n', 'é': 'e', 'è': 'e',
+    'ê': 'e', 'á': 'a', 'à': 'a', 'â': 'a', 'í': 'i', 'ó': 'o', 'ú': 'u'
+  };
+  for (let k in map) s = s.replace(new RegExp(k, 'g'), map[k]);
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+function sbNameIsAdmin(apiName, target) {
+  const tokenize = (s) => sbNormalizeNameAdmin(s || '').replace(/[.\-']/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const apiTokens = tokenize(apiName);
+  const targetTokens = tokenize(target);
+  if (!apiTokens.length || !targetTokens.length) return false;
+  if (apiTokens[apiTokens.length - 1] !== targetTokens[targetTokens.length - 1]) return false;
+  if (targetTokens.length === 1) return true;
+  const apiFirst = apiTokens[0], targetFirst = targetTokens[0];
+  return apiFirst === targetFirst || apiFirst[0] === targetFirst[0];
+}
+// Leg types that name a specific player -- everything else (MATCH_WINNER,
+// CORNERS_MOST, team-code picks, etc.) has nothing to check pre-kickoff,
+// there's no player name involved.
+const SB_PLAYER_LEG_TYPES = ['GOALSCORER', 'SCORE_OR_ASSIST', 'SCORE_2PLUS', 'CARD', 'SHOTS_ON_TARGET_2PLUS', 'SHOTS_ON_TARGET_OVER'];
+function sbLegPlayerTargetName(leg) {
+  // SHOTS_ON_TARGET_OVER packs "Name:threshold" into one cell -- strip the
+  // threshold back off before checking just the name part.
+  if (leg.type === 'SHOTS_ON_TARGET_OVER') {
+    const parts = String(leg.target).split(':');
+    return parts.slice(0, -1).join(':').trim();
+  }
+  return String(leg.target).trim();
+}
+
+function renderSpecialBetNameCheck(data) {
+  const bets = data.specialBets || [];
+  const matches = data.matches || [];
+  if (!bets.length) return '<div class="placeholder">No special bets this week (SPECIAL_BETS is empty, or the feature is off).</div>';
+
+  const rows = [];
+  bets.forEach(bet => {
+    (bet.legs || []).forEach(leg => {
+      if (SB_PLAYER_LEG_TYPES.indexOf(leg.type) === -1) return;
+      const m = matches.find(mm => mm.match === leg.match);
+      const targetName = sbLegPlayerTargetName(leg);
+      let status, detail;
+      if (!m) {
+        status = 'warn';
+        detail = 'Match "' + leg.match + '" not found on the dashboard -- check the Match column spelling in SPECIAL_BETS.';
+      } else {
+        const lineups = (m.stats && m.stats.lineups) || { h: {}, a: {} };
+        const hAll = [].concat((lineups.h && lineups.h.start) || [], (lineups.h && lineups.h.sub) || []);
+        const aAll = [].concat((lineups.a && lineups.a.start) || [], (lineups.a && lineups.a.sub) || []);
+        const allPlayers = hAll.concat(aAll);
+        if (!allPlayers.length) {
+          status = 'pending';
+          detail = 'Lineup not posted yet -- check again closer to kickoff.';
+        } else {
+          const found = allPlayers.find(p => sbNameIsAdmin(p.name || '', targetName));
+          if (found) { status = 'ok'; detail = 'Found in the lineup as "' + found.name + '".'; }
+          else { status = 'bad'; detail = 'NOT found in either lineup -- check the spelling, or they might not be playing.'; }
+        }
+      }
+      rows.push({ betId: bet.id, player: bet.player, match: leg.match, legType: leg.type, target: targetName, status: status, detail: detail });
+    });
+  });
+
+  if (!rows.length) return '<div class="placeholder">No player-name legs in any special bet this week.</div>';
+
+  const statusStyle = { ok: 'color:#6fff8f;', bad: 'color:#ff5d5d;font-weight:700;', pending: 'color:#aaa;', warn: 'color:#ffb020;font-weight:700;' };
+  const statusIcon = { ok: '\u2705', bad: '\u26a0\ufe0f', pending: '\u23f3', warn: '\u2753' };
+
+  return '<div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">' +
+    rows.map(function(r) {
+      return '<div style="background:#1c1f26;border-radius:8px;padding:10px 12px;">' +
+        '<div style="font-size:12px;color:#888;">' + r.betId + ' \u00b7 ' + r.player + ' \u00b7 ' + r.match + '</div>' +
+        '<div style="font-size:13px;font-weight:600;margin:2px 0;color:#eee;">' + r.legType.replace(/_/g, ' ') + ': ' + r.target + '</div>' +
+        '<div style="font-size:12px;' + statusStyle[r.status] + '">' + statusIcon[r.status] + ' ' + r.detail + '</div>' +
+      '</div>';
+    }).join('') +
+  '</div>';
+}
+
+function runCheckSpecialBetNames() {
+  const btn = document.getElementById('btnCheckNames');
+  const resultEl = document.getElementById('checkNamesResult');
+  btn.disabled = true;
+  resultEl.innerHTML = '<div class="placeholder">Checking\u2026</div>';
+  fetch(API_URL).then(r => r.json()).then(data => {
+    resultEl.innerHTML = renderSpecialBetNameCheck(data);
+    btn.disabled = false;
+  }).catch(() => {
+    resultEl.innerHTML = '<div class="placeholder">Failed to load.</div>';
+    btn.disabled = false;
   });
 }
 

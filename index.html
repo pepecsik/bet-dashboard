@@ -5614,6 +5614,9 @@ function evaluateLeg(leg, m) {
     case 'SCORE_OR_CARD':
       if (playerScored(leg.target) || playerCarded(leg.target)) return 'HIT';
       return isFinal ? 'MISSED' : 'PENDING';
+    case 'ASSIST':
+      if (playerAssisted(leg.target)) return 'HIT';
+      return isFinal ? 'MISSED' : 'PENDING';
     case 'SCORE_2PLUS':
       if (playerGoalCount(leg.target) >= 2) return 'HIT';
       return isFinal ? 'MISSED' : 'PENDING';
@@ -6248,6 +6251,7 @@ function openSpecialBetModal(betId, matchId) {
       case 'GOALSCORER': return `Anytime Goalscorer: ${leg.target}`;
       case 'SCORE_OR_ASSIST': return `To Score Or Assist: ${leg.target}`;
       case 'SCORE_OR_CARD': return `To Score Or Be Carded: ${leg.target}`;
+      case 'ASSIST': return `To Register An Assist: ${leg.target}`;
       case 'SCORE_2PLUS': return `To Score 2+ Goals: ${leg.target}`;
       case 'CARD': return `Shown A Card: ${leg.target}`;
       case 'CARDS_OVER': return `Over ${leg.target} Cards`;

@@ -4857,9 +4857,10 @@ function renderDashboard(data, opts){
           // Same stake/win/potential figures for each special bet, one cell per
           // bet matching the avatar/pill columns appended above.
           if (window.specialBetsEnabled && window.specialBetOrder && window.specialBetOrder.length) {
-              window.specialBetOrder.forEach(bet => {
+              window.specialBetOrder.forEach((bet, specialIdx) => {
                   const status = evaluateBetOverallStatus(bet);
                   const el = document.createElement("div"); el.className = "bet special-bet";
+                  el.setAttribute('data-special-idx', specialIdx);
                   let value = 0, color = '#2f343a';
                   if (l === "BET") { value = bet.stake || 0; color = '#ff4d4d'; }
                   else if (l === "WIN") { value = bet.potentialWin || 0; color = status !== 'MISSED' ? 'var(--accent-green)' : '#ff4d4d'; } // potential win, shown even when dead

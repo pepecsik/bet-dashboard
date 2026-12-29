@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="boxingday">
+<html lang="en" data-theme="premierleague">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -3156,11 +3156,12 @@ let chartDataCache=null, historyChart=null, tableCache=null;
 let activeFilters = { live: false, alive: false }; // MULTI-FILTER STATE
 
 // --- THEME LOGIC (SECRET TOGGLE) ---
-// 'boxingday' added 2026-12-22, made the standard default 2026-12-23
-// after a week of testing -- see the migration below LOAD SAVED THEME
-// that moves anyone still cached on the old 'premierleague' default
-// onto it too.
-const themes = ['boxingday', 'premierleague', 'carbon', 'candy', 'retro'];
+// 'boxingday' was the standard default from 2026-12-23 to 2026-12-29 --
+// reverted back to 'premierleague' now the holidays are over (see the
+// migration below LOAD SAVED THEME that moves anyone still cached on
+// 'boxingday' back onto it). The theme itself is kept -- still reachable
+// via the secret toggle -- just not the default anymore.
+const themes = ['premierleague', 'boxingday', 'carbon', 'candy', 'retro'];
 
 // Boxing Day theme decoration: a soft, slow snowfall overlay -- built/torn
 // down here (not left running always-on) so switching away from the theme
@@ -3254,13 +3255,13 @@ function toggleTheme() {
 }
 
 // LOAD SAVED THEME
-// 'worldcup' no longer exists (World Cup is over), and 'premierleague'
-// is the old default -- migrate anyone whose phone still has either
-// cached onto the new 'boxingday' default. A genuine choice of carbon/
-// candy/retro is left alone.
-const savedTheme = localStorage.getItem('jb_theme') || 'boxingday';
-const legacyDefaultThemes = ['worldcup', 'premierleague'];
-setTheme(legacyDefaultThemes.includes(savedTheme) ? 'boxingday' : savedTheme);
+// 'worldcup' no longer exists (World Cup is over), and 'boxingday' was
+// only ever the default for the holiday week -- migrate anyone whose
+// phone still has either cached back onto the real 'premierleague'
+// default. A genuine choice of carbon/candy/retro is left alone.
+const savedTheme = localStorage.getItem('jb_theme') || 'premierleague';
+const legacyDefaultThemes = ['worldcup', 'boxingday'];
+setTheme(legacyDefaultThemes.includes(savedTheme) ? 'premierleague' : savedTheme);
 
 // HELPERS
 function vibe(){ if(navigator.vibrate) navigator.vibrate(15); }

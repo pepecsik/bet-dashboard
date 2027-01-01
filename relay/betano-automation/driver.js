@@ -277,8 +277,29 @@ async function attemptAutoLogin(page) {
   const usernameBox = frame.getByRole("textbox", { name: "username" });
   const passwordBox = frame.getByRole("textbox", { name: "Password" });
   await usernameBox.waitFor({ state: "visible", timeout: 10000 }).catch(() => {});
-  const usernameFilled = await usernameBox.evaluate((el) => el.value.length > 0).catch(() => false);
-  const passwordFilled = await passwordBox.evaluate((el) => el.value.length > 0).catch(() => false);
+  // Confirmed live (2027-01-01), two separate real hard stops (Sjaak,
+  // Pepe) that both turned out to be false positives: the hard-stop
+  // screenshot for each one clearly showed both fields already correctly
+  // filled at the moment it was captured. Root cause was this check
+  // reading .value exactly once, immediately after the field becomes
+  // visible -- with no gap for the browser's saved-credential autofill to
+  // actually finish writing into it. Same race class already documented
+  // and fixed one step later in this very function (see the comment
+  // above the post-submit re-check below), just never applied here.
+  // Polls instead of a single instant read, same shape as
+  // clickAndVerifyLeg()'s own poll for the identical reason -- a
+  // genuinely-missing-credentials case still hard-stops exactly as
+  // before, just only after this whole window has elapsed with both
+  // fields still empty, not on the first unlucky instant.
+  const fillDeadline = Date.now() + 3000;
+  let usernameFilled = false;
+  let passwordFilled = false;
+  while (Date.now() < fillDeadline) {
+    usernameFilled = await usernameBox.evaluate((el) => el.value.length > 0).catch(() => false);
+    passwordFilled = await passwordBox.evaluate((el) => el.value.length > 0).catch(() => false);
+    if (usernameFilled && passwordFilled) break;
+    await page.waitForTimeout(250);
+  }
   if (!usernameFilled || !passwordFilled) {
     throw new LoginRequiresManualHelpError("the login form appeared without both fields pre-filled by saved credentials");
   }
